@@ -119,6 +119,16 @@
 (use "ExtOrdered")
 (save "PwlinExtOrderedSuppUBLt")
 
+;; PwlinOrderedExtSuppUB
+(set-goal "all f,a,b(PwlinOrdered (Ext f a b) -> PwlinSuppUB (Ext f a b) = a)")
+(assume "f" "a" "b" "ExtOrd")
+(ng)
+(use "RatMaxEq1")
+(use "RatLtToLe")
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "ExtOrd")
+(save "PwlinOrderedExtSuppUB")
+
 ; We now say that a total piecewise linear function is valid, if it
 ; is ordered and its value at the supremum of its support is zero.
 
@@ -400,29 +410,23 @@
 (use "Absurd")
 (save "RatLeToNotLt")
 
-;; PwlinEvalRatSuppLtZero
-(set-goal "all f,c( (PwlinSuppUB f < c) -> (PwlinEvalRat f c = 0))")
-(ind)
-(assume "a" "c" "cSuppUB")
-(use "Truth")
-(assume "f" "IH" "a1" "b1" "c" "cSuppUB")
-(simp "PwlinEvalRat1CompRule")
-(simp (pf "(PwlinInRMSegm f a1 c) -> F"))
-(ng #t)
-(use "IH")
-(use "RatLeLtTrans" (pt "PwlinSuppUB (Ext f a1 b1)"))
-(use "PwlinExtSuppUBLe")
-(use "cSuppUB")
-(ng #t)
-(assume "Absurd")
-(ng "cSuppUB")
-(use "RatLeToNotLt" (pt "c") (pt "a1"))
-(use "AndbElim1" (pt "PwlinSuppUB f <= c"))
-(use "Absurd")
-(use "RatLeLtTrans" (pt "a1 max PwlinSuppUB f"))
-(use "RatMaxUB1")
-(use "cSuppUB")
-(save "PwlinEvalRatSuppLtZero")
+;; RatLeNotLtToEqv (External)
+(set-goal "all a,b( (a <= b) -> ((a < b) -> F) -> a == b)")
+(assume "a" "b" "a<=b" "a!<b")
+(inst-with-to "RatNotLtToLe" (pt "a") (pt "b") "a!<b" "b<=a")
+(use "RatLeAntiSym")
+(use "a<=b")
+(use "b<=a")
+(save "RatLeNotLtToEqv")
+
+;; RatNotLtNotLtToEqv (External)
+(set-goal "all a,b((a<b -> F) -> (b<a -> F) -> a==b)")
+(assume "a" "b" "a!<b" "b!<a")
+(use "RatLeNotLtToEqv")
+(use "RatNotLtToLe")
+(use "b!<a")
+(use "a!<b")
+(save "RatNotLtNotLtToEqv")
 
 ;; RatEqvRefl (External)
 (set-goal "all a,b(a=b -> a==b)")
@@ -467,6 +471,53 @@
 (use "RatLtToLe")
 (use "PwlinSuppUB f<a")
 (save "PwlinOrderedEvalRatSuppUBSuppUBVal")
+
+;; PwlinEvalRatSuppLtZero
+(set-goal "all f,c( (PwlinSuppUB f < c) -> (PwlinEvalRat f c = 0))")
+(ind)
+(assume "a" "c" "cSuppUB")
+(use "Truth")
+(assume "f" "IH" "a1" "b1" "c" "cSuppUB")
+(simp "PwlinEvalRat1CompRule")
+(simp (pf "(PwlinInRMSegm f a1 c) -> F"))
+(ng #t)
+(use "IH")
+(use "RatLeLtTrans" (pt "PwlinSuppUB (Ext f a1 b1)"))
+(use "PwlinExtSuppUBLe")
+(use "cSuppUB")
+(ng #t)
+(assume "Absurd")
+(ng "cSuppUB")
+(use "RatLeToNotLt" (pt "c") (pt "a1"))
+(use "AndbElim1" (pt "PwlinSuppUB f <= c"))
+(use "Absurd")
+(use "RatLeLtTrans" (pt "a1 max PwlinSuppUB f"))
+(use "RatMaxUB1")
+(use "cSuppUB")
+(save "PwlinEvalRatSuppLtZero")
+
+;; PwlinValidEvalRatSuppLeZero
+(set-goal "all f,c( PwlinValid f -> PwlinSuppUB f <= c -> PwlinEvalRat f c == 0)")
+(assume "f" "c" "fValid" "UB<=c")
+(cases (pt "PwlinSuppUB f < c"))
+(assume "UB<c")
+(use "RatEqvRefl")
+(use "PwlinEvalRatSuppLtZero")
+(use "UB<c")
+(assume "UB!<c")
+(inst-with-to "RatLeNotLtToEqv" (pt "PwlinSuppUB f") (pt "c") "UB<=c" "UB!<c" "UB==c")
+(use "RatEqvTrans" (pt "PwlinEvalRat f (PwlinSuppUB f)"))
+(use "PwlinEvalRatCompat")
+(use "RatEqvSym")
+(use "UB==c")
+(simprat "PwlinOrderedEvalRatSuppUBSuppUBVal")
+(ng "fValid")
+(use "RatEqvRefl")
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "fValid")
+(use "PwlinValidOrdered")
+(use "fValid")
+(save "PwlinValidEvalRatSuppLeZero")
 
 ;; PwlinEvalRatExtLt
 (set-goal "all f,a,b,c(
@@ -1291,14 +1342,207 @@
 ; defined up to equivalence. We continue by making this equivalence relation explicit,
 ; and proving that evaluation is also well-defined with respect to it.
 
-(add-program-constant "PwlinEqv" (py "pwlin => pwlin => boole"))
+; First, we move to refine two different piecwise linear functions, in
+; the sense of joining their vertices. This will not only help with the
+; definition of equivalence, but also with addition and other operations. For
+; this, we first extract the list of vertices.
+
+(add-var-name "al" "bl" "cl" "dl" (py "list rat")) ; (External)
+
+(add-program-constant "PwlinVertices" (py "pwlin => list rat"))
 (add-computation-rules
-    "PwlinEqv (Start a) (Start b)" "a == b"
-    "PwlinEqv (Start a) (Ext f b c)" "False"
-    "PwlinEqv (Ext f a b) (Start c)" "False"
-    "PwlinEqv (Ext f a b) (Ext g c d)"
-        "(PwlinEqv f g) andb (a == c) andb (b == d)")
-        
-; Note that the equivalence as defined above is not pointwise equality, i.e.
-; it is not sufficient that f(x) == g(x) for all x. Instead, it is necessary that
-; f and g have the same definitional structure.
+    "PwlinVertices (Start a)" "a:"
+    "PwlinVertices (Ext f a b)" "(PwlinVertices f)++(a:)")
+    
+;; PwlinVerticesTotal
+(set-totality-goal "PwlinVertices")
+(fold-alltotal)
+(ind)
+(assume "a")
+(use "ListTotalVar")
+(assume "f" "IH" "a" "b")
+(use "ListAppdTotal")
+(use "IH")
+(use "ListTotalVar")
+(save "PwlinVerticesTotal")
+
+(add-program-constant "PwlinRefine" (py "pwlin => list rat => pwlin"))
+(add-computation-rules
+    "PwlinRefine f (Nil rat)" "Start 0"
+    "PwlinRefine f (a:)" "Start a"
+    "PwlinRefine f (a::b::al)" "Ext (PwlinRefine f (b::al)) a (PwlinEvalRat f a)")
+    
+;; PwlinRefineTotal
+(set-totality-goal "PwlinRefine")
+(fold-alltotal)
+(assume "f")
+(fold-alltotal)
+(cases)
+(use "PwlinTotalVar")
+(assert "all al,a(TotalPwlin(PwlinRefine f(a::al)))")
+(ind)
+(assume "a")
+(use "PwlinTotalVar")
+(assume "b" "al" "IH")
+(assume "a")
+(use "TotalPwlinExt")
+(use "IH")
+(use "RatTotalVar")
+(use "RatTotalVar")
+(assume "G0" "a" "al")
+(use "G0")
+(save "PwlinRefineTotal")
+
+; We now take a short detour into operations on rational lists.
+
+(add-program-constant "RatListIn" (py "rat => list rat => boole"))
+(add-computation-rules
+    "RatListIn a (Nil rat)" "False"
+    "RatListIn a (b::bl)" "[if (a==b) True (RatListIn a bl)]")
+    
+;; RatListInTotal
+(set-totality-goal "RatListIn")
+(fold-alltotal)
+(assume "a")
+(fold-alltotal)
+(ind)
+(use "BooleTotalVar")
+(assume "b" "bl" "IH")
+(use "BooleIfTotal")
+(use "BooleTotalVar")
+(use "BooleTotalVar")
+(use "IH")
+(save "RatListInTotal")
+
+;; RatListInStabCons
+(set-goal "all a,b,al(RatListIn a al -> RatListIn a (b::al))")
+(assume "a" "b" "al" "Hyp")
+(ng #t)
+(cases (pt "a==b"))
+(strip)
+(use "Truth")
+(strip)
+(use "Hyp")
+(save "RatListInStabCons")
+
+(add-program-constant "RatListSub" (py "list rat => list rat => boole"))
+(add-computation-rules
+    "RatListSub (Nil rat) bl" "True"
+    "RatListSub (a::al) bl" "(RatListIn a bl) andb (RatListSub al bl)")
+    
+;; RatListSubTotal
+(set-totality-goal "RatListSub")
+(fold-alltotal)
+(assume "al")
+(fold-alltotal)
+(assume "bl")
+(ind (pt "al"))
+(use "BooleTotalVar")
+(assume "a" "al0" "IH")
+(use "AndConstTotal")
+(use "RatListInTotal")
+(use "RatTotalVar")
+(use "ListTotalVar")
+(use "IH")
+(save "RatListSubTotal")
+
+;; RatListSubConsElim0
+(set-goal "all a,al,bl(RatListSub (a::al) bl -> RatListIn a bl)")
+(assume "a" "al" "bl" "Hyp")
+(ng "Hyp")
+(use "AndbElim0" (pt "RatListSub al bl"))
+(use "Hyp")
+(save "RatListSubConsElim0")
+
+;; RatListSubConsElim1
+(set-goal "all a,al,bl(RatListSub (a::al) bl -> RatListSub al bl)")
+(assume "a" "al" "bl" "Hyp")
+(ng "Hyp")
+(use "AndbElim1" (pt "RatListIn a bl"))
+(use "Hyp")
+(save "RatListSubConsElim1")
+
+;; RatListSubStabCons
+(set-goal "all b,bl,al(RatListSub al bl -> RatListSub al (b::bl))")
+(assume "b" "bl")
+(ind)
+(assume "T")
+(use "T")
+(assume "a" "al" "IH" "Hyp")
+(simp "RatListSub1CompRule")
+(split)
+(use "RatListInStabCons")
+(use "RatListSubConsElim0" (pt "al"))
+(use "Hyp")
+(use "IH")
+(use "RatListSubConsElim1" (pt "a"))
+(use "Hyp")
+(save "RatListSubStabCons")
+
+;; RatListSubRefl
+(set-goal "all al(RatListSub al al)")
+(ind)
+(use "Truth")
+(assume "a" "al" "IH")
+(ng #t)
+(use "RatListSubStabCons")
+(use "IH")
+(save "RatListSubRefl")
+
+(add-program-constant "RatListOrdered" (py "list rat => boole"))
+(add-computation-rules
+    "RatListOrdered (Nil rat)" "True"
+    "RatListOrdered (a:)" "True"
+    "RatListOrdered (a::b::al)" "(a < b) andb (RatListOrdered (b::al))")
+    
+;; RatListOrderedTotal
+(set-totality-goal "RatListOrdered")
+(fold-alltotal)
+(cases)
+(use "BooleTotalVar")
+(assert "all al,a TotalBoole(RatListOrdered(a::al))")
+(ind)
+(assume "a")
+(use "BooleTotalVar")
+(assume "b" "al" "IH" "a")
+(use "AndConstTotal")
+(use "BooleTotalVar")
+(use "IH")
+(assume "G0" "a" "al")
+(use "G0")
+(save "RatListOrderedTotal")
+
+(add-program-constant "ValidVertexList" (py "list rat => pwlin => boole"))
+(add-computation-rules
+    "ValidVertexList al f" "(RatListOrdered al) andb (RatListSub al (PwlinVertices f))")
+    
+;; ValidVertexListTotal
+(set-totality-goal "ValidVertexList")
+(fold-alltotal)
+(assume "al")
+(fold-alltotal)
+(assume "f")
+(use "BooleTotalVar")
+(save "ValidVertexListTotal")
+
+; We can now prove the necessary properties about vertex extraction and refinement,
+; namely that refinement at a finer vertex-list preserves evaluation, and that
+; refinement at a finer and ordered set will produce an ordered or valid function.
+
+;; PwlinVerticesOrdered
+(set-goal "all f(PwlinOrdered f -> RatListOrdered (PwlinVertices f))")
+(ind)
+(assume "a" "fOrd")
+(use "Truth")
+(ind)
+(assume "a" "IH0" "b" "c" "ExtOrd")
+(ng #t)
+
+;; PwlinVerticesValid
+(set-goal "all f(PwlinOrdered f -> ValidVertexList (PwlinVertices f) f)")
+(assume "f" "fOrdered")
+(ng #t)
+(split)
+(use-with "PwlinExtOrderedSuppUBLt" (pt "Start a") (pt "b") (pt "c") "ExtOrd")
+(assume "f" "IH0" "a0" "b0" "IH1" "a1" "b1" "ExtOrd")
+(ng #t)
