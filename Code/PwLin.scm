@@ -161,6 +161,48 @@
 (use "Absurd")
 (save "RatGtZeroZeroMaxL")
 
+;; RatMaxStrictEq2 (External)
+(set-goal "all a,b( (a<b) -> a max b = b)")
+(cases)
+(assume "k0" "p0")
+(cases)
+(assume "k1" "p1")
+(assume "a<b")
+(ng)
+(simp (pf "k1*p0<=k0*p1 -> F"))
+(use "Truth")
+(assume "b<=a")
+(assert "k0*p1<k0*p1")
+(use "IntLtLeTrans" (pt "k1*p0"))
+(auto)
+(save "RatMaxStrictEq2")
+
+;; RatMinStrictEq2 (External)
+(set-goal "all a,b( (b<a) -> a min b = b)")
+(cases)
+(assume "k0" "p0")
+(cases)
+(assume "k1" "p1")
+(assume "b<a")
+(ng)
+(simp (pf "k0*p1<=k1*p0 -> F"))
+(use "Truth")
+(assume "a<=b")
+(assert "k1*p0<k1*p0")
+(use "IntLtLeTrans" (pt "k0*p1"))
+(auto)
+(save "RatMinStrictEq2")
+
+;; AndConstCompat (External)
+(set-goal "all boole0,boole1( boole0 = boole1 ->
+    all boole2,boole3( boole2 = boole3 ->
+        (boole0 andb boole2) = (boole1 andb boole3)))")
+(assume "boole0" "boole1" "b0=b1" "boole2" "boole3" "b2=b3")
+(simp "b0=b1")
+(simp "b2=b3")
+(use "Truth")
+(save "AndConstCompat")
+
 ; Piecewise Linear Functions are defined by an algebra
 ;     pwlin:
 ;       - Start: rat -> pwlin
@@ -612,7 +654,7 @@
 (use "IH")
 (save "PwlinEvalRatTotal")
 
-;; PwlinEvalRatCompat
+;; PwlinEvalRatCompatArg
 (set-goal "all c1, c2( c1==c2 -> all f(PwlinEvalRat f c1 == PwlinEvalRat f c2))")
 (assume "c1" "c2" "c1==c2")
 (ind)
@@ -639,7 +681,7 @@
 (use "PwlinInRMSegmCompat")
 (use "Truth")
 (use "c1==c2")
-(save "PwlinEvalRatCompat")
+(save "PwlinEvalRatCompatArg")
 
 ; TODO: Can be extended to non-ordered functions
 
@@ -710,7 +752,7 @@
 (assume "UB!<c")
 (inst-with-to "RatLeNotLtToEqv" (pt "PwlinSuppUB f") (pt "c") "UB<=c" "UB!<c" "UB==c")
 (use "RatEqvTrans" (pt "PwlinEvalRat f (PwlinSuppUB f)"))
-(use "PwlinEvalRatCompat")
+(use "PwlinEvalRatCompatArg")
 (use "RatEqvSym")
 (use "UB==c")
 (simprat "PwlinOrderedEvalRatSuppUBSuppUBVal")
@@ -750,7 +792,7 @@
 (simprat "RatTimesZeroL")
 (use "RatEqvSym")
 (use "RatEqvTrans" (pt "PwlinEvalRat f (PwlinSuppUB f)"))
-(use "PwlinEvalRatCompat")
+(use "PwlinEvalRatCompatArg")
 (use "c==PwlinSuppUB f")
 (use "PwlinOrderedEvalRatSuppUBSuppUBVal")
 (use "PwlinExtOrderedToOrdered" (pt "a") (pt "b"))
@@ -1393,7 +1435,7 @@
 
 ; TODO: Extract the ((L=0 -> P) -> (L=p#q -> P)) pattern into a lemma
 
-;; PwlinEvalCompat
+;; PwlinEvalCompatArg
 (set-goal "all f( (PwlinValid f) ->
     all x,y( x===y -> (PwlinEval f x) === (PwlinEval f y)))")
 (assume "f" "fValid")
@@ -1498,7 +1540,7 @@
 (use "PosLeMonTimes")
 (use "Truth")
 (use "Truth")
-(save "PwlinEvalCompat")
+(save "PwlinEvalCompatArg")
 
 ; Since piecewise linear functions are defined by their values on rational numbers,
 ; which are only defined up to equivalence, the functions themselves are also only
@@ -1509,6 +1551,8 @@
 ; the sense of joining their vertices. This will not only help with the
 ; definition of equivalence, but also with addition and other operations.
 
+(break)
+
 (add-program-constant "PwlinRefine" (py "pwlin => pwlin => pwlin"))
 (add-computation-rules
     "PwlinRefine (Start a) (Start b)"
@@ -1516,7 +1560,7 @@
             [if (a < b) (Ext (Start a) b 0) (Ext (Start b) a 0)]]"
     "PwlinRefine (Ext f a b) (Start c)"
         "[if (a == c) (Ext f a b)
-            [if (a < c) (Ext (Ext f a b) c 0)
+            [if (a < c) (Ext (Ext f a b) c (PwlinEvalRat (Ext f a b) c))
                 [if (PwlinSuppUB f < c)
                     (Ext (Ext f c (PwlinEvalRat (Ext f a b) c)) a b)
                     (Ext (PwlinRefine f (Start c)) a b)]]]"
@@ -2534,6 +2578,30 @@
 (use "fEqg")
 (save "PwlinEqStructEval")
 
+;; PwlinEqStructCompat
+(set-goal "all f0,f1(PwlinEqStruct f0 f1 -> all g0,g1(PwlinEqStruct g0 g1 ->
+    (PwlinEqStruct f0 g0) = (PwlinEqStruct f1 g1)))")
+(use "PwlinEqStructChar")
+(assume "a0" "a1" "a0==a1")
+(use "PwlinEqStructChar")
+(assume "b0" "b1" "b0==b1")
+(ng)
+(use "RatEqvCompat")
+(auto)
+(assume "f0" "f1" "a0" "b0" "a1" "b1" "f0=f1" "a0=b0" "a1=b1" "IH1")
+(use "PwlinEqStructChar")
+(auto)
+(assume "g0" "g1" "c0" "d0" "c1" "d1" "g0=g1" "c0=d0" "c1=d1" "IH2")
+(ng)
+(use "AndConstCompat")
+(search)
+(use "AndConstCompat")
+(use "RatEqvCompat")
+(auto)
+(use "RatEqvCompat")
+(auto)
+(save "PwlinEqStructCompat")
+
 ;; PwlinRefineCompatStructAux
 (set-goal "all f0,f1(PwlinEqStruct f0 f1 -> all a0,a1( a0==a1 ->
     PwlinEqStruct (PwlinRefine f0 (Start a0)) (PwlinRefine f1 (Start a1))))")
@@ -2600,7 +2668,7 @@
 (ng #t)
 (msplit)
 (auto)
-(use "PwlinEvalRatCompat")
+(use "PwlinEvalRatCompatArg")
 (use "a==b")
 (assume "h1UB!<b")
 (ng #t)
@@ -2672,7 +2740,7 @@
 (save "PwlinRefineStartStartChar")
 
 ;; PwlinRefineExtStartChar
-(set-goal "all f,a,b,c( PwlinSuppUB f < a -> PwlinEqStruct
+(set-goal "all f,a,b,c( PwlinOrdered(Ext f a b) -> PwlinEqStruct
     (PwlinRefine (Ext f a b) (Start c))
     [if (a==c) (Ext f a b)
         [if (PwlinSuppUB f < c)
@@ -2690,12 +2758,127 @@
 (assume "a<c")
 (assert "PwlinSuppUB f < c")
 (use "RatLtTrans" (pt "a"))
-(auto)
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "ExtOrd")
+(use "a<c")
 (assume "fUB<c")
 (simp "fUB<c")
 (ng)
 (msplit)
-
+(simp (pf "(PwlinSuppUB f<=a max c andb a max c<=a) -> F"))
+(ng)
+(simprat "PwlinEvalRatCompatArg" (pt "c"))
+(simp "PwlinOrderedEvalRatSuppLtZero")
+(use "Truth")
+(use "fUB<c")
+(use "AndbElim0" (pt "PwlinSuppUB f<a"))
+(use "ExtOrd")
+(use "RatMaxEq2")
+(use "RatLtToLe")
+(use "a<c")
+(assume "Absurd")
+(use "RatLeToNotLt" (pt "c") (pt "a"))
+(simprat "<-" (pf "a max c == c"))
+(use "AndbElim1" (pt "PwlinSuppUB f<=a max c"))
+(use "Absurd")
+(use "RatMaxEq2")
+(use "RatLtToLe")
+(auto)
+(use "RatEqvSym")
+(use "RatMaxEq2")
+(use "RatLtToLe")
+(use "a<c")
+(msplit)
+(simp (pf "PwlinSuppUB f<=a min c andb a min c<=a"))
+(simp "RatMinEq1")
+(ng)
+(simp (pf "(a+ ~(PwlinSuppUB f))*(b+ ~(PwlinSuppUBVal f)) =
+    (b+ ~(PwlinSuppUBVal f))*(a+ ~(PwlinSuppUB f))"))
+(simp "<-" "RatTimesAssoc")
+(simprat "RatTimesUDivR")
+(ng)
+(simp (pf "PwlinSuppUBVal f+b = b+ PwlinSuppUBVal f"))
+(use "RatEqvSym")
+(use "RatEqvPlusMinusRev")
+(use "RatPlusComm")
+(use "RatNotEqvToZeroLtAbs")
+(use "RatLtToNotEqv")
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "ExtOrd")
+(use "RatTimesComm")
+(use "RatLtToLe")
+(use "a<c")
+(split)
+(simp "RatMinEq1")
+(use "RatLtToLe")
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "ExtOrd")
+(use "RatLtToLe")
+(use "a<c")
+(simp "RatMinEq1")
+(use "Truth")
+(use "RatLtToLe")
+(use "a<c")
+(simp "RatMinEq1")
+(use "Truth")
+(use "RatLtToLe")
+(use "a<c")
+(use "PwlinEqStructRefl")
+(assume "a!<c")
+(cases (pt "PwlinSuppUB f<c"))
+(assume "fUB<c")
+(ng)
+(inst-with-to "RatNotLtToLe" (pt "a") (pt "c") "a!<c" "c<=a")
+(msplit)
+(simp (pf "PwlinSuppUB f<=a max c andb a max c<=a"))
+(ng)
+(simp "RatMaxEq1")
+(simp (pf "(a+ ~(PwlinSuppUB f))*(b+ ~(PwlinSuppUBVal f)) =
+    (b+ ~(PwlinSuppUBVal f))*(a+ ~(PwlinSuppUB f))"))
+(simp "<-" "RatTimesAssoc")
+(simprat "RatTimesUDivR")
+(ng)
+(simp (pf "PwlinSuppUBVal f+b = b+ PwlinSuppUBVal f"))
+(use "RatEqvSym")
+(use "RatEqvPlusMinusRev")
+(use "RatPlusComm")
+(use "RatNotEqvToZeroLtAbs")
+(use "RatLtToNotEqv")
+(use "RatLtLeTrans" (pt "c"))
+(auto)
+(use "RatTimesComm")
+(use "c<=a")
+(split)
+(use "RatLtToLe")
+(use "RatLtLeTrans" (pt "c"))
+(use "fUB<c")
+(use "RatMaxUB2")
+(simp "RatMaxEq1")
+(auto)
+(simp "RatMaxEq1")
+(auto)
+(msplit)
+(simp (pf "PwlinSuppUB f<=c andb c<=a"))
+(simp (pf "PwlinSuppUB f<=a min c andb a min c<=a"))
+(ng)
+(simprat "RatMinEq2")
+(use "Truth")
+(use "c<=a")
+(split)
+(simprat "RatMinEq2")
+(use "RatLtToLe")
+(auto)
+(simprat "RatMinEq2")
+(auto)
+(split)
+(use "RatLtToLe")
+(auto)
+(simprat "RatMinEq2")
+(auto)
+(use "PwlinEqStructRefl")
+(assume "fUB!<c")
+(use "PwlinEqStructRefl")
+(save "PwlinRefineExtStartChar")
 
 ;; PwlinRefineSwapAux
 (set-goal "all a,b,f(PwlinEqStruct
@@ -2704,7 +2887,24 @@
 (assume "a" "b")
 (ind)
 (assume "c")
+(simp "PwlinEqStructCompat"
+    (pt "PwlinRefine
+        ([if (c==a) (Start c) (Ext(Start(c min a))(c max a)0)])
+        (Start b)")
+    (pt "PwlinRefine
+        ([if (c==b) (Start c) (Ext(Start(c min b))(c max b)0)])
+        (Start a)"))
+(cases (pt "c==a"))
+(assume "c==a")
+(cases (pt "c==b"))
+(assume "c==b")
 (ng)
+(simp "c==b")
+(simp "c==a")
+(use "Truth")
+(assume "c!=b")
+(ng)
+
 (cases (pt "c==a"))
 (assume "c==a")
 (cases (pt "c==b"))
