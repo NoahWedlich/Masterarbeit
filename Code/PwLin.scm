@@ -205,14 +205,13 @@
 
 ; Piecewise Linear Functions are defined by an algebra
 ;     pwlin:
-;       - Start: rat -> pwlin
+;       - Start: rat -> rat -> pwlin
 ;       - Ext: pwlin -> rat -> rat -> pwlin
-; Start is the zero function, but stores where a following
-; segment would start. Ext extends a function by adding
-; a new segment.
+; Start stores the inital vertex, Ext extends a function by adding
+; a new vertex, which is connected linearly to the previous vertex.
 
 (add-algs "pwlin"
-    '("rat=>pwlin" "Start")
+    '("rat=>rat=>pwlin" "Start")
     '("pwlin=>rat=>rat=>pwlin" "Ext"))
     
 (add-var-name "f" "g" "h" (py "pwlin"))
@@ -228,6 +227,228 @@
 (use "TF")
 (save "PwlinTotalVar")
 
+; We immediately introduce a first notion of equality for piecewise linear
+; functions, namely the so called structural equality. Two piecewise linear
+; functions are structurally equal, if they have the same vertices in the
+; same order. Note that this notion is strictly stronger than the notion
+; of functional equality, which we will introduce later.
+
+(add-program-constant "PwlinEqStruct" (py "pwlin => pwlin => boole"))
+(add-computation-rules
+    "PwlinEqStruct (Start a b) (Start c d)" "a==c andb b==d"
+    "PwlinEqStruct (Ext f a b) (Start c d)" "False"
+    "PwlinEqStruct (Start c d) (Ext f a b)" "False"
+    "PwlinEqStruct (Ext f a b) (Ext g c d)"
+        "PwlinEqStruct f g andb a==c andb b==d")
+        
+;; PwlinEqStructTotal
+(set-totality-goal "PwlinEqStruct")
+(fold-alltotal)
+(ind)
+(assume "a" "b")
+(fold-alltotal)
+(cases)
+(assume "c" "d")
+(use "BooleTotalVar")
+(assume "f" "c" "d")
+(use "BooleTotalVar")
+(assume "f" "IH" "a" "b")
+(fold-alltotal)
+(cases)
+(assume "c" "d")
+(use "BooleTotalVar")
+(assume "g" "c" "d")
+(use "AndConstTotal")
+(use "IH")
+(use "PwlinTotalVar")
+(use "BooleTotalVar")
+(save "PwlinEqStructTotal")
+
+;; PwlinEqStructChar
+(set-goal "all a0,b0,a1,b1(a0==a1 -> b0==b1 -> (Pvar pwlin pwlin)^ (Start a0 b0) (Start a1 b1)) ->
+    all h0,h1,a0,a1,b0,b1(PwlinEqStruct h0 h1 -> a0==a1 -> b0==b1 ->
+        (Pvar pwlin pwlin)^ h0 h1 -> (Pvar pwlin pwlin)^ (Ext h0 a0 b0) (Ext h1 a1 b1)) ->
+    all f,g(PwlinEqStruct f g -> (Pvar pwlin pwlin)^ f g)")
+(assume "Case0" "Case1")
+(ind)
+(assume "a" "b" "g" "fSEqg")
+(assert "ex c,d(a==c andb b==d andb g = Start c d)")
+(cases (pt "g"))
+(assume "c" "d" "g=Start c d")
+(ex-intro (pt "c"))
+(ex-intro (pt "d"))
+(simphyp-with-to "fSEqg" "g=Start c d" "fSEqgSimp")
+(use "fSEqgSimp")
+(assume "h" "c" "d" "g=Ext")
+(ex-intro (pt "c"))
+(ex-intro (pt "d"))
+(simphyp-with-to "fSEqg" "g=Ext" "Absurd")
+(use "Absurd")
+(assume "Char0")
+(ex-elim "Char0")
+(assume "c" "Char1")
+(ex-elim "Char1")
+(assume "d" "EqChar")
+(simp (pf "g=Start c d"))
+(use "Case0")
+(use "AndbElim0" (pt "b==d andb g=Start c d"))
+(use "EqChar")
+(use "AndbElim0" (pt "g=Start c d"))
+(use "AndbElim1" (pt "a==c"))
+(use "EqChar")
+(use "AndbElim1" (pt "b==d"))
+(use "AndbElim1" (pt "a==c"))
+(use "EqChar")
+(assume "f" "IH" "a" "b" "g" "fSEqg")
+(assert "ex h,c,d(PwlinEqStruct f h andb a==c andb b==d andb g = Ext h c d)")
+(cases (pt "g"))
+(assume "c" "d" "g=Start c d")
+(ex-intro (pt "f"))
+(ex-intro (pt "a"))
+(ex-intro (pt "b"))
+(simphyp-with-to "fSEqg" "g=Start c d" "Absurd")
+(use "Absurd")
+(assume "h" "c" "d" "g=Ext h c d")
+(ex-intro (pt "h"))
+(ex-intro (pt "c"))
+(ex-intro (pt "d"))
+(simphyp-with-to "fSEqg" "g=Ext h c d" "fSEqgSimp")
+(msplit)
+(use "Truth")
+(ng "fSEqgSimp")
+(use "AndbElim1" (pt "a==c"))
+(use "AndbElim1" (pt "PwlinEqStruct f h"))
+(use "fSEqgSimp")
+(use "AndbElim0" (pt "b==d"))
+(use "AndbElim1" (pt "PwlinEqStruct f h"))
+(use "fSEqgSimp")
+(use "AndbElim0" (pt "a==c andb b==d"))
+(use "fSEqgSimp")
+(assume "Char0")
+(ex-elim "Char0")
+(assume "h" "Char1")
+(ex-elim "Char1")
+(assume "c" "Char2")
+(ex-elim "Char2")
+(assume "d" "EqChar")
+(simp (pf "g=Ext h c d"))
+(use "Case1")
+(use "AndbElim0" (pt "a==c andb b==d andb g=Ext h c d"))
+(use "EqChar")
+(use "AndbElim0" (pt "b==d andb g=Ext h c d"))
+(use "AndbElim1" (pt "PwlinEqStruct f h"))
+(use "EqChar")
+(use "AndbElim0" (pt "g=Ext h c d"))
+(use "AndbElim1" (pt "a==c"))
+(use "AndbElim1" (pt "PwlinEqStruct f h"))
+(use "EqChar")
+(use "IH")
+(use "AndbElim0" (pt "a==c andb b==d andb g=Ext h c d"))
+(use "EqChar")
+(use "AndbElim1" (pt "b==d"))
+(use "AndbElim1" (pt "a==c"))
+(use "AndbElim1" (pt "PwlinEqStruct f h"))
+(use "EqChar")
+(save "PwlinEqStructChar")
+
+;; PwlinEqStructRefl
+(set-goal "all f(PwlinEqStruct f f)")
+(ind)
+(assume "a" "b")
+(use "Truth")
+(assume "f" "IH" "a" "b")
+(use "IH")
+(save "PwlinEqStructRefl")
+
+;; PwlinEqStructSym
+(set-goal "all f,g(PwlinEqStruct f g -> PwlinEqStruct g f)")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
+(ng)
+(split)
+(use "RatEqvSym")
+(use "a0==a1")
+(use "RatEqvSym")
+(use "b0==b1")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0=a1" "b0=b1" "h1Eqh0")
+(ng #t)
+(msplit)
+(use "RatEqvSym")
+(use "b0=b1")
+(use "RatEqvSym")
+(use "a0=a1")
+(use "h1Eqh0")
+(save "PwlinEqStructSym")
+
+;; PwlingEqStructTrans
+(set-goal "all f,g,h(PwlinEqStruct f g -> PwlinEqStruct g h -> PwlinEqStruct f h)")
+(assert "all f,g(PwlinEqStruct f g -> all h(PwlinEqStruct g h -> PwlinEqStruct f h))")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
+(cases)
+(assume "a2" "b2" "g=h")
+(ng)
+(split)
+(use "RatEqvTrans" (pt "a1"))
+(use "a0==a1")
+(use "AndbElim0" (pt "b1==b2"))
+(use "g=h")
+(use "RatEqvTrans" (pt "b1"))
+(use "b0==b1")
+(use "AndbElim1" (pt "a1==a2"))
+(use "g=h")
+(assume "h" "a3" "b3" "Absurd")
+(use "Absurd")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0=a1" "b0=b1" "IH")
+(cases)
+(assume "a2" "b2" "Absurd")
+(use "Absurd")
+(assume "h2" "a2" "b2" "Exth1=Exth2")
+(ng)
+(msplit)
+(use "RatEqvTrans" (pt "b1"))
+(use "b0=b1")
+(use "AndbElim1" (pt "a1==a2"))
+(use "AndbElim1" (pt "PwlinEqStruct h1 h2"))
+(use "Exth1=Exth2")
+(use "RatEqvTrans" (pt "a1"))
+(use "a0=a1")
+(use "AndbElim0" (pt "b1==b2"))
+(use "AndbElim1" (pt "PwlinEqStruct h1 h2"))
+(use "Exth1=Exth2")
+(use "IH")
+(use "AndbElim0" (pt "a1==a2 andb b1==b2"))
+(use "Exth1=Exth2")
+(search)
+(save "PwlinEqStructTrans")
+
+;; PwlinEqStructStructCompat
+(set-goal "all f0,f1(PwlinEqStruct f0 f1 -> all g0,g1(PwlinEqStruct g0 g1 ->
+    (PwlinEqStruct f0 g0) = (PwlinEqStruct f1 g1)))")
+(use "PwlinEqStructChar")
+(assume "a0" "a1" "b0" "b1" "a0==a1" "b0==b1")
+(use "PwlinEqStructChar")
+(assume "c0" "d0" "c1" "d1" "c0==c1" "d0==d1")
+(ng)
+(use "AndConstCompat")
+(use "RatEqvCompat")
+(auto)
+(use "RatEqvCompat")
+(auto)
+(assume "f0" "f1" "a0" "b0" "a1" "b1" "f0=f1" "a0=b0" "a1=b1" "IH1")
+(use "PwlinEqStructChar")
+(auto)
+(assume "g0" "g1" "c0" "d0" "c1" "d1" "g0=g1" "c0=d0" "c1=d1" "IH2")
+(ng)
+(use "AndConstCompat")
+(search)
+(use "AndConstCompat")
+(use "RatEqvCompat")
+(auto)
+(use "RatEqvCompat")
+(auto)
+(save "PwlinEqStructStructCompat")
+
 ; From any total piecewise linear function, we can extract the
 ; upper bound of its support, i.e. the last x-value up to
 ; which an explicit segment was defined. In this definition, we
@@ -235,25 +456,35 @@
 
 (add-program-constant "PwlinSuppUB" (py "pwlin => rat"))
 (add-computation-rules
-    "PwlinSuppUB (Start a)" "a"
+    "PwlinSuppUB (Start a b)" "a"
     "PwlinSuppUB (Ext f a b)" "a")
     
 ;; PwlinSuppUBTotal
 (set-totality-goal "PwlinSuppUB")
 (fold-alltotal)
 (cases)
-(assume "a")
+(assume "a" "b")
 (use "RatTotalVar")
 (assume "f" "a" "b")
 (use "RatTotalVar")
 (save "PwlinSuppUBTotal")
 
+;; PwlinSuppUBStructCompat
+(set-goal "all f,g(PwlinEqStruct f g -> PwlinSuppUB f == PwlinSuppUB g)")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
+(use "a0==a1")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH")
+(use "a0==a1")
+(save "PwlinSuppUBStructCompat")
+
 ; We can also determine the value of the function at the supremum of its
-; support, which is the right value of the rightmost segment.
+; support, which is the right value of the rightmost segment. In a valid
+; piecewise linear function, this value is always 0.
 
 (add-program-constant "PwlinSuppUBVal" (py "pwlin => rat"))
 (add-computation-rules
-    "PwlinSuppUBVal (Start a)" "0"
+    "PwlinSuppUBVal (Start a b)" "b"
     "PwlinSuppUBVal (Ext f a b)" "b")
     
 ;; PwlinSuppUBValTotal
@@ -266,19 +497,81 @@
 (use "RatTotalVar")
 (save "PwlinSuppUBValTotal")
 
+;; PwlinSuppUBValStructCompat
+(set-goal "all f,g(PwlinEqStruct f g -> PwlinSuppUBVal f == PwlinSuppUBVal g)")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
+(use "b0==b1")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH")
+(use "b0==b1")
+(save "PwlinSuppUBValStructCompat")
+
+; We can do the same for the lower bound of the support, which is the left
+; value of the leftmost segment.
+
+(add-program-constant "PwlinSuppLB" (py "pwlin => rat"))
+(add-computation-rules
+    "PwlinSuppLB (Start a b)" "a"
+    "PwlinSuppLB (Ext f a b)" "(PwlinSuppLB f)")
+
+;; PwlinSuppLBTotal
+(set-totality-goal "PwlinSuppLB")
+(fold-alltotal)
+(ind)
+(assume "a" "b")
+(use "RatTotalVar")
+(assume "f" "IH" "a" "b")
+(use "IH")
+(save "PwlinSuppLBTotal")
+
+;; PwlinSuppLBStructCompat
+(set-goal "all f,g(PwlinEqStruct f g -> PwlinSuppLB f == PwlinSuppLB g)")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
+(use "a0==a1")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH")
+(use "IH")
+(save "PwlinSuppLBStructCompat")
+
+; We can also determine the value of the function at the infimum of its support.
+
+(add-program-constant "PwlinSuppLBVal" (py "pwlin => rat"))
+(add-computation-rules
+    "PwlinSuppLBVal (Start a b)" "b"
+    "PwlinSuppLBVal (Ext f a b)" "(PwlinSuppLBVal f)")
+
+;; PwlinSuppLBValTotal
+(set-totality-goal "PwlinSuppLBVal")
+(fold-alltotal)
+(ind)
+(assume "a" "b")
+(use "RatTotalVar")
+(assume "f" "IH" "a" "b")
+(use "IH")
+(save "PwlinSuppLBValTotal")
+
+;; PwlinSuppLBValStructCompat
+(set-goal "all f,g(PwlinEqStruct f g -> PwlinSuppLBVal f == PwlinSuppLBVal g)")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
+(use "b0==b1")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH")
+(use "IH")
+(save "PwlinSuppLBValStructCompat")
+
 ; Given a total piecewise linear function f, we call f ordered, if
 ; the x-values of its segments are strictly increasing
 
 (add-program-constant "PwlinOrdered" (py "pwlin => boole"))
 (add-computation-rules
-    "PwlinOrdered (Start a)" "True"
+    "PwlinOrdered (Start a b)" "True"
     "PwlinOrdered (Ext f a b)" "(PwlinOrdered f) andb (PwlinSuppUB f < a)")
         
 ;; PwlinOrderedTotal
 (set-totality-goal "PwlinOrdered")
 (fold-alltotal)
 (ind)
-(assume "a")
+(assume "a" "b")
 (use "BooleTotalVar")
 (assume "f" "IH" "a0" "b0")
 (use "AndConstTotal")
@@ -305,12 +598,28 @@
 (use "ExtOrdered")
 (save "PwlinExtOrderedSuppUBLt")
 
+;; PwlinOrderedStructCompat
+(set-goal "all f,g(PwlinEqStruct f g -> PwlinOrdered f = PwlinOrdered g)")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
+(use "Truth")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH")
+(ng)
+(use "AndConstCompat")
+(use "IH")
+(use "RatLtCompat")
+(use "PwlinSuppUBStructCompat")
+(use "h0Eqh1")
+(use "a0==a1")
+(save "PwlinOrderedStructCompat")
+
 ; We now say that a total piecewise linear function is valid, if it
-; is ordered and its value at the supremum of its support is zero.
+; is ordered and its first and last segments are connected to the x-axis.
 
 (add-program-constant "PwlinValid" (py "pwlin => boole"))
 (add-computation-rules
-    "PwlinValid f" "(PwlinOrdered f) andb (PwlinSuppUBVal f == 0)")
+    "PwlinValid f"
+        "(PwlinOrdered f) andb (PwlinSuppLBVal f == 0) andb (PwlinSuppUBVal f == 0)")
     
 ;; PwlinValidTotal
 (set-totality-goal "PwlinValid")
@@ -319,6 +628,11 @@
 (use "AndConstTotal")
 (use "PwlinOrderedTotal")
 (use "PwlinTotalVar")
+(use "AndConstTotal")
+(use "RatEqvTotal")
+(use "PwlinSuppLBValTotal")
+(use "PwlinTotalVar")
+(use "RatTotalVar")
 (use "RatEqvTotal")
 (use "PwlinSuppUBValTotal")
 (use "PwlinTotalVar")
@@ -329,17 +643,59 @@
 (set-goal "all f( (PwlinValid f) -> (PwlinOrdered f))")
 (assume "f" "fValid")
 (ng "fValid")
-(use "AndbElim0" (pt "PwlinSuppUBVal f==0"))
+(use "AndbElim0" (pt "PwlinSuppLBVal f==0 andb PwlinSuppUBVal f==0"))
 (use "fValid")
 (save "PwlinValidOrdered")
+
+;; PwlinValidSuppLBValZero
+(set-goal "all f( (PwlinValid f) -> (PwlinSuppLBVal f == 0))")
+(assume "f" "fValid")
+(ng "fValid")
+(use "AndbElim0" (pt "PwlinSuppUBVal f==0"))
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "fValid")
+(save "PwlinValidSuppLBValZero")
 
 ;; PwlinValidSuppUBValZero
 (set-goal "all f( (PwlinValid f) -> (PwlinSuppUBVal f == 0))")
 (assume "f" "fValid")
 (ng "fValid")
+(use "AndbElim1" (pt "PwlinSuppLBVal f==0"))
 (use "AndbElim1" (pt "PwlinOrdered f"))
 (use "fValid")
 (save "PwlinValidSuppUBValZero")
+
+;; PwlinValidStructCompat
+(set-goal "all f,g(PwlinEqStruct f g -> PwlinValid f = PwlinValid g)")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
+(ng)
+(use "AndConstCompat")
+(use "RatEqvCompat")
+(use "b0==b1")
+(use "Truth")
+(use "RatEqvCompat")
+(use "b0==b1")
+(use "Truth")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH")
+(ng)
+(use "AndConstCompat")
+(use "AndConstCompat")
+(use "PwlinOrderedStructCompat")
+(use "h0Eqh1")
+(use "RatLtCompat")
+(use "PwlinSuppUBStructCompat")
+(use "h0Eqh1")
+(use "a0==a1")
+(use "AndConstCompat")
+(use "RatEqvCompat")
+(use "PwlinSuppLBValStructCompat")
+(use "h0Eqh1")
+(use "Truth")
+(use "RatEqvCompat")
+(use "b0==b1")
+(use "Truth")
+(save "PwlinValidStructCompat")
 
 ; To view a piecewise linear function as an actual
 ; function on the reals, we first need to define its
@@ -355,7 +711,7 @@
 
 ; Given a rational c, we then define the evaluation of a
 ; piecewise linear function f at c as follows:
-;     (Start a)(c) := 0
+;     (Start a b)(c) := b
 ;     (Ext f a b) := {
 ;       SegmEval(PwlinSuppUB f, PwlinSuppUBVal f, a, b, c) if PwlinInRMSegm(f, a, c)
 ;       f(c)                                               otherwise
@@ -395,12 +751,12 @@
 (use "a0==a2")
 (save "SegmSlopeCompat")
 
-(add-program-constant "SegmEval" (py "rat => rat => rat => rat => rat => rat"))
+(add-program-constant "SegmentEval" (py "rat => rat => rat => rat => rat => rat"))
 (add-computation-rules
-    "SegmEval a0 b0 a1 b1 c" "b0 + (c - a0) * (SegmSlope a0 b0 a1 b1)")
+    "SegmentEval a0 b0 a1 b1 c" "b0 + (c - a0) * (SegmSlope a0 b0 a1 b1)")
     
-;; SegmEvalTotal
-(set-totality-goal "SegmEval")
+;; SegmentEvalTotal
+(set-totality-goal "SegmentEval")
 (fold-alltotal)
 (assume "a0")
 (fold-alltotal)
@@ -412,16 +768,49 @@
 (fold-alltotal)
 (assume "c")
 (use "RatTotalVar")
-(save "SegmEvalTotal")
+(save "SegmentEvalTotal")
+
+;; SegmEval
+(set-goal "all a0,b0,a1,b1,c( exl d d=SegmentEval a0 b0 a1 b1 c )")
+(strip)
+(intro 0 (pt "SegmentEval a0 b0 a1 b1 c"))
+(use "Truth")
+(save "SegmEval")
+
+(animate "SegmEval")
+
+;; SegmEvalExFree
+(set-goal "all a0,b0,a1,b1,c( cSegmEval a0 b0 a1 b1 c = SegmentEval a0 b0 a1 b1 c )")
+(strip)
+(use "Truth")
+(save "SegmEvalExFree")
+
+(deanimate "SegmEval")
+
+(set-totality-goal "cSegmEval")
+(fold-alltotal)
+(assume "a0")
+(fold-alltotal)
+(assume "b0")
+(fold-alltotal)
+(assume "a1")
+(fold-alltotal)
+(assume "b1")
+(fold-alltotal)
+(assume "c")
+(use "RatTotalVar")
+(save "cSegmEvalTotal")
 
 ;; SegmEvalCompat
 (set-goal "all a0,b0,a1,b1,a2,b2,a3,b3,c0,c1(
     a0==a2 -> b0==b2 -> a1==a3 -> b1==b3 -> c0==c1 ->
-        (SegmEval a0 b0 a1 b1 c0) == (SegmEval a2 b2 a3 b3 c1))")
+        (cSegmEval a0 b0 a1 b1 c0) == (cSegmEval a2 b2 a3 b3 c1))")
 (assume "a0" "b0" "a1" "b1" "a2" "b2" "a3" "b3" "c0" "c1")
 (assume "a0==a2" "b0==b2" "a1==a3" "b1==b3" "c0==c1")
-(simp "SegmEval0CompRule")
-(simp "SegmEval0CompRule")
+(simp "SegmEvalExFree")
+(simp "SegmEvalExFree")
+(simp "SegmentEval0CompRule")
+(simp "SegmentEval0CompRule")
 (use "RatPlusCompat")
 (use "b0==b2")
 (use "RatTimesCompat")
@@ -436,8 +825,9 @@
 (save "SegmEvalCompat")
 
 ;; SegmEvalLB
-(set-goal "all a0,b0,a1,b1( (SegmEval a0 b0 a1 b1 a0) == b0)")
+(set-goal "all a0,b0,a1,b1( (cSegmEval a0 b0 a1 b1 a0) == b0)")
 (assume "a0" "b0" "a1" "b1")
+(simp "SegmEvalExFree")
 (ng)
 (simprat (pf "(a0+ ~a0)==0"))
 (simprat "RatTimesZeroL")
@@ -447,8 +837,9 @@
 (save "SegmEvalLB")
 
 ;; SegmEvalUB
-(set-goal "all a0,b0,a1,b1( (a0 == a1 -> F) -> (SegmEval a0 b0 a1 b1 a1) == b1)")
+(set-goal "all a0,b0,a1,b1( (a0 == a1 -> F) -> (cSegmEval a0 b0 a1 b1 a1) == b1)")
 (assume "a0" "b0" "a1" "b1" "a0!=a1")
+(simp "SegmEvalExFree")
 (ng)
 (simp "RatTimesComm")
 (simp "RatTimesAssoc")
@@ -473,16 +864,17 @@
 
 ;; ZeroSegmSlopeSegmEval
 (set-goal "all a0,b0,a1,b1( (SegmSlope a0 b0 a1 b1) == 0 ->
-    all c( (SegmEval a0 b0 a1 b1 c) == b0))")
+    all c( (cSegmEval a0 b0 a1 b1 c) == b0))")
 (assume "a0" "b0" "a1" "b1" "slopeZero" "c")
-(simp "SegmEval0CompRule")
+(simp "SegmEvalExFree")
+(simp "SegmentEval0CompRule")
 (simprat "slopeZero")
 (simprat "RatTimesZeroR")
 (use "Truth")
 (save "ZeroSegmSlopeSegmEval")
 
 ;; SegmEvalConst
-(set-goal "all a0,b0,a1,b1,c( b0 == b1 -> (SegmEval a0 b0 a1 b1 c) == b1 )")
+(set-goal "all a0,b0,a1,b1,c( b0 == b1 -> (cSegmEval a0 b0 a1 b1 c) == b1 )")
 (assume "a0" "b0" "a1" "b1" "c" "b0==b1")
 (use "RatEqvTrans" (pt "b0"))
 (use "ZeroSegmSlopeSegmEval")
@@ -496,8 +888,11 @@
 
 ;; SegmEvalMoveRight
 (set-goal "all a0,b0,a1,b1,c,d( (a0 == d -> F) ->
-    (SegmEval a0 b0 a1 b1 c) == (SegmEval a0 b0 d (SegmEval a0 b0 a1 b1 d) c))")
+    (cSegmEval a0 b0 a1 b1 c) == (cSegmEval a0 b0 d (cSegmEval a0 b0 a1 b1 d) c))")
 (assume "a0" "b0" "a1" "b1" "c" "d" "a0!=d")
+(simp "SegmEvalExFree")
+(simp "SegmEvalExFree")
+(simp "SegmEvalExFree")
 (ng #t)
 (simprat (pf "b0+(d+ ~a0)*(b1+ ~b0)*RatUDiv(a1+ ~a0)+ ~b0
     == (d+ ~a0)*(b1+ ~b0)*RatUDiv(a1+ ~a0)"))
@@ -526,8 +921,11 @@
 
 ;; SegmEvalMoveLeft
 (set-goal "all a0,b0,a1,b1,c,d( (d == a1 -> F) -> (a0 == a1 -> F) ->
-    (SegmEval a0 b0 a1 b1 c) == (SegmEval d (SegmEval a0 b0 a1 b1 d) a1 b1 c))")
+    (cSegmEval a0 b0 a1 b1 c) == (cSegmEval d (cSegmEval a0 b0 a1 b1 d) a1 b1 c))")
 (assume "a0" "b0" "a1" "b1" "c" "d" "d!=a1" "a0!=a1")
+(simp "SegmEvalExFree")
+(simp "SegmEvalExFree")
+(simp "SegmEvalExFree")
 (ng #t)
 (inst-with-to "RatNotEqvToZeroLtAbs" (pt "d") (pt "a1") "d!=a1" "0<abs(a1+ ~d)")
 (use "RatEqvTrans" (pt "b0+(c+ ~a0)*(b1+ ~b0)*RatUDiv(a1+ ~a0)*((a1+ ~d)*RatUDiv(a1+ ~d))"))
@@ -612,30 +1010,38 @@
 (use "BooleTotalVar")
 (save "PwlinInRMSegmTotal")
 
-;; PwlinInRMSegmCompat
-(set-goal "all f,a1,a2,c1,c2( a1==a2 -> c1==c2 ->
-    (PwlinInRMSegm f a1 c1) = (PwlinInRMSegm f a2 c2))")
-(assume "f" "a1" "a2" "c1" "c2")
-(assume "a1==a2" "c1==c2")
-(simp "PwlinInRMSegm0CompRule")
-(simp "PwlinInRMSegm0CompRule")
-(simp (pf "(PwlinSuppUB f <= c1) = (PwlinSuppUB f <= c2)"))
-(simp (pf "(c1 <= a1) = (c2 <= a2)"))
-(use "Truth")
+;; PwlinInRMSegmStructCompat
+(set-goal "all f,g(PwlinEqStruct f g ->
+    all c0,c1,d0,d1( c0==c1 -> d0==d1 ->
+        (PwlinInRMSegm f c0 d0) = (PwlinInRMSegm g c1 d1)))")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1" "c0" "c1" "d0" "d1" "c0==c1" "d0==d1")
+(ng)
+(use "AndConstCompat")
 (use "RatLeCompat")
-(use "c1==c2")
-(use "a1==a2")
+(use "a0==a1")
+(use "d0==d1")
 (use "RatLeCompat")
-(use "Truth")
-(use "c1==c2")
-(save "PwlinInRMSegmCompat")
+(use "d0==d1")
+(use "c0==c1")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH"
+    "c0" "c1" "d0" "d1" "c0==c1" "d0==d1")
+(ng)
+(use "AndConstCompat")
+(use "RatLeCompat")
+(use "a0==a1")
+(use "d0==d1")
+(use "RatLeCompat")
+(use "d0==d1")
+(use "c0==c1")
+(save "PwlinInRMSegmStructCompat")
 
 (add-program-constant "PwlinEvalRat" (py "pwlin => rat => rat"))
 (add-computation-rules
-    "PwlinEvalRat (Start a) c" "0"
+    "PwlinEvalRat (Start a b) c" "b"
     "PwlinEvalRat (Ext f a b) c"
         "[if (PwlinInRMSegm f a c)
-            (SegmEval (PwlinSuppUB f) (PwlinSuppUBVal f) a b c)
+            (cSegmEval (PwlinSuppUB f) (PwlinSuppUBVal f) a b c)
             (PwlinEvalRat f c)]")
             
 ;; PwlinEvalRatTotal
@@ -654,34 +1060,33 @@
 (use "IH")
 (save "PwlinEvalRatTotal")
 
-;; PwlinEvalRatCompatArg
-(set-goal "all c1, c2( c1==c2 -> all f(PwlinEvalRat f c1 == PwlinEvalRat f c2))")
-(assume "c1" "c2" "c1==c2")
-(ind)
-(assume "a")
-(use "Truth")
-(assume "f" "IH" "a" "b")
+;; PwlinEvalRatStructCompat
+(set-goal "all f,g(PwlinEqStruct f g ->
+    all c0,c1( c0==c1 -> PwlinEvalRat f c0 == PwlinEvalRat g c1))")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1" "c0" "c1" "c0==c1")
+(use "b0==b1")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH" "c0" "c1" "c0==c1")
 (simp "PwlinEvalRat1CompRule")
 (simp "PwlinEvalRat1CompRule")
-(simp (pf "(PwlinInRMSegm f a c1) = (PwlinInRMSegm f a c2)"))
-(cases (pt "PwlinInRMSegm f a c2"))
-(assume "PwlinInRMSegm f a c2")
-(simp "IfTrue")
-(simp "IfTrue")
+(simp "PwlinInRMSegmStructCompat" (pt "h1") (pt "a1") (pt "c1"))
+(cases (pt "PwlinInRMSegm h1 a1 c1"))
+(assume "InRMSegm")
 (use "SegmEvalCompat")
-(use "Truth")
-(use "Truth")
-(use "Truth")
-(use "Truth")
-(use "c1==c2")
+(use "PwlinSuppUBStructCompat")
+(use "h0Eqh1")
+(use "PwlinSuppUBValStructCompat")
+(use "h0Eqh1")
+(use "a0==a1")
+(use "b0==b1")
+(use "c0==c1")
 (assume "NotInRMSegm")
-(simp "IfFalse")
-(simp "IfFalse")
 (use "IH")
-(use "PwlinInRMSegmCompat")
-(use "Truth")
-(use "c1==c2")
-(save "PwlinEvalRatCompatArg")
+(use "c0==c1")
+(use "c0==c1")
+(use "a0==a1")
+(use "h0Eqh1")
+(save "PwlinEvalRatStructCompat")
 
 ; TODO: Can be extended to non-ordered functions
 
@@ -689,7 +1094,7 @@
 (set-goal "all f( PwlinOrdered f ->
     PwlinEvalRat f (PwlinSuppUB f) == PwlinSuppUBVal f)")
 (cases)
-(assume "a" "fOrd")
+(assume "a" "b" "fOrd")
 (use "Truth")
 (assume "f" "a" "b" "ExtOrd")
 (assert "PwlinSuppUB f < a")
@@ -713,16 +1118,17 @@
 (use "PwlinSuppUB f<a")
 (save "PwlinOrderedEvalRatSuppUBSuppUBVal")
 
-;; PwlinOrderedEvalRatSuppLtZero
-(set-goal "all f,c( PwlinOrdered f -> (PwlinSuppUB f < c) -> (PwlinEvalRat f c = 0))")
+;; PwlinValidEvalRatSuppUBLeAux
+(set-goal "all f,c( PwlinSuppLBVal f==0 -> PwlinOrdered f ->
+    PwlinSuppUB f < c -> PwlinEvalRat f c == 0)")
 (ind)
-(assume "a" "c" "fOrd" "cSuppUB")
-(use "Truth")
-(assume "f" "IH" "a1" "b1" "c" "ExtOrd" "cSuppUB")
+(assume "a" "b" "c" "fLBV=0" "fOrd" "cSuppUB")
+(use "fLBV=0")
+(assume "f" "IH" "a1" "b1" "c" "fLBV=0" "ExtOrd" "cSuppUB")
 (simp "PwlinEvalRat1CompRule")
 (simp (pf "(PwlinInRMSegm f a1 c) -> F"))
-(ng #t)
 (use "IH")
+(use "fLBV=0")
 (use "PwlinExtOrderedToOrdered" (pt "a1") (pt "b1"))
 (use "ExtOrd")
 (use "RatLtTrans" (pt "PwlinSuppUB (Ext f a1 b1)"))
@@ -737,31 +1143,32 @@
 (use "AndbElim1" (pt "PwlinSuppUB f <= c"))
 (use "Absurd")
 (use "cSuppUB")
-(save "PwlinOrderedEvalRatSuppLtZero")
+(save "PwlinValidEvalRatSuppUBLeAux")
 
-;; PwlinValidEvalRatSuppLeZero
+;; PwlinValidEvalRatSuppUBLe
 (set-goal "all f,c( PwlinValid f -> PwlinSuppUB f <= c -> PwlinEvalRat f c == 0)")
 (assume "f" "c" "fValid" "UB<=c")
 (cases (pt "PwlinSuppUB f < c"))
 (assume "UB<c")
-(use "RatEqvRefl")
-(use "PwlinOrderedEvalRatSuppLtZero")
+(use "PwlinValidEvalRatSuppUBLeAux")
+(use "PwlinValidSuppLBValZero")
+(use "fValid")
 (use "PwlinValidOrdered")
 (use "fValid")
 (use "UB<c")
 (assume "UB!<c")
 (inst-with-to "RatLeNotLtToEqv" (pt "PwlinSuppUB f") (pt "c") "UB<=c" "UB!<c" "UB==c")
 (use "RatEqvTrans" (pt "PwlinEvalRat f (PwlinSuppUB f)"))
-(use "PwlinEvalRatCompatArg")
+(use "PwlinEvalRatStructCompat")
+(use "PwlinEqStructRefl")
 (use "RatEqvSym")
 (use "UB==c")
 (simprat "PwlinOrderedEvalRatSuppUBSuppUBVal")
-(ng "fValid")
-(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "PwlinValidSuppUBValZero")
 (use "fValid")
 (use "PwlinValidOrdered")
 (use "fValid")
-(save "PwlinValidEvalRatSuppLeZero")
+(save "PwlinValidEvalRatSuppUBLe")
 
 ;; PwlinEvalRatExtLt
 (set-goal "all f,a,b,c(
@@ -778,13 +1185,14 @@
 (use "cUB")
 (save "PwlinEvalRatExtLt")
 
-;; PwlinOrderedEvalRatExtEqv
+;; PwlinOrderedEvalRatExtLeAux
 (set-goal "all f,a,b,c(
     PwlinOrdered (Ext f a b) -> c == PwlinSuppUB f ->
         PwlinEvalRat (Ext f a b) c == PwlinEvalRat f c)")
 (assume "f" "a" "b" "c" "ExtOrd" "c==PwlinSuppUB f")
 (simp "PwlinEvalRat1CompRule")
 (simp (pf "(PwlinInRMSegm f a c)"))
+(simp "SegmEvalExFree")
 (ng #t)
 (simprat "<-" "c==PwlinSuppUB f")
 (simprat (pf "c+ ~c == 0"))
@@ -792,7 +1200,8 @@
 (simprat "RatTimesZeroL")
 (use "RatEqvSym")
 (use "RatEqvTrans" (pt "PwlinEvalRat f (PwlinSuppUB f)"))
-(use "PwlinEvalRatCompatArg")
+(use "PwlinEvalRatStructCompat")
+(use "PwlinEqStructRefl")
 (use "c==PwlinSuppUB f")
 (use "PwlinOrderedEvalRatSuppUBSuppUBVal")
 (use "PwlinExtOrderedToOrdered" (pt "a") (pt "b"))
@@ -809,7 +1218,7 @@
 (use "c==PwlinSuppUB f")
 (use "PwlinExtOrderedSuppUBLt" (pt "b"))
 (use "ExtOrd")
-(save "PwlinOrderedEvalRatExtEqv")
+(save "PwlinOrderedEvalRatExtLeAux")
 
 ;; PwlinOrderedEvalRatExtLe
 (set-goal "all f,a,b,c(
@@ -828,7 +1237,7 @@
 (use "RatNotLtToLe")
 (use "cNotLt")
 (assume "c==PwlinSuppUB f")
-(use "PwlinOrderedEvalRatExtEqv")
+(use "PwlinOrderedEvalRatExtLeAux")
 (use "ExtOrd")
 (use "c==PwlinSuppUB f")
 (save "PwlinOrderedEvalRatExtLe")
@@ -840,11 +1249,13 @@
 
 ;; SegmLipschitz
 (set-goal "all a0,b0,a1,b1,c0,c1(
-    abs ((SegmEval a0 b0 a1 b1 c0)+ ~(SegmEval a0 b0 a1 b1 c1))
+    abs ((cSegmEval a0 b0 a1 b1 c0)+ ~(cSegmEval a0 b0 a1 b1 c1))
         <= abs (SegmSlope a0 b0 a1 b1) * abs (c0+ ~c1))")
 (assume "a0" "b0" "a1" "b1" "c0" "c1")
-(simp "SegmEval0CompRule")
-(simp "SegmEval0CompRule")
+(simp "SegmEvalExFree")
+(simp "SegmEvalExFree")
+(simp "SegmentEval0CompRule")
+(simp "SegmentEval0CompRule")
 (def "d" "SegmSlope a0 b0 a1 b1")
 (simp "<-" "dDef")
 (use "RatLeRefl")
@@ -886,7 +1297,7 @@
 
 (add-program-constant "PwlinLipC" (py "pwlin => rat"))
 (add-computation-rules
-    "PwlinLipC (Start a)" "0"
+    "PwlinLipC (Start a b)" "0"
     "PwlinLipC (Ext f a b)"
         "PwlinLipC f max
             abs (SegmSlope (PwlinSuppUB f) (PwlinSuppUBVal f) a b)")
@@ -895,7 +1306,7 @@
 (set-totality-goal "PwlinLipC")
 (fold-alltotal)
 (ind)
-(assume "a")
+(assume "a" "b")
 (ng #t)
 (use "RatTotalVar")
 (assume "f" "IH" "a" "b")
@@ -904,6 +1315,26 @@
 (use "IH")
 (use "RatTotalVar")
 (save "PwlinLipCTotal")
+
+;; PwlinLipCStructCompat
+(set-goal "all f,g(PwlinEqStruct f g -> PwlinLipC f == PwlinLipC g)")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
+(use "Truth")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH")
+(simp "PwlinLipC1CompRule")
+(simp "PwlinLipC1CompRule")
+(use "RatMaxCompat")
+(use "IH")
+(use "RatAbsCompat")
+(use "SegmSlopeCompat")
+(use "PwlinSuppUBStructCompat")
+(use "h0Eqh1")
+(use "PwlinSuppUBValStructCompat")
+(use "h0Eqh1")
+(use "a0==a1")
+(use "b0==b1")
+(save "PwlinLipCStructCompat")
 
 ;; PwlinLipCExtLe
 (set-goal "all f,a,b( PwlinLipC f <= PwlinLipC (Ext f a b))")
@@ -915,7 +1346,7 @@
 ;; PwlinZeroLeLipC
 (set-goal "all f( 0 <= PwlinLipC f)")
 (ind)
-(assume "a")
+(assume "a" "b")
 (use "Truth")
 (assume "f" "IH" "a" "b")
 (ng #t)
@@ -926,15 +1357,16 @@
 
 ;; PwlinOrderedZeroLipCPwlinEvalRat
 (set-goal "all f,c( PwlinOrdered f ->
-    PwlinLipC f == 0 -> (PwlinEvalRat f c) == 0)")
+    PwlinLipC f == 0 -> (PwlinEvalRat f c) == PwlinSuppLBVal f)")
 (ind)
-(assume "a" "c" "fOrd" "L=0")
+(assume "a" "b" "c" "fOrd" "L=0")
 (use "Truth")
 (assume "f" "IH" "a" "b" "c" "Ord" "L=0")
 (simp "PwlinEvalRat1CompRule")
 (assert "PwlinLipC f == 0")
 (use "RatLeAntiSym")
-(use "RatLeTrans" (pt "PwlinLipC f max abs (SegmSlope (PwlinSuppUB f) (PwlinSuppUBVal f) a b)"))
+(use "RatLeTrans"
+    (pt "PwlinLipC f max abs (SegmSlope (PwlinSuppUB f) (PwlinSuppUBVal f) a b)"))
 (use "RatMaxUB1")
 (use "RatLeRefl")
 (use "L=0")
@@ -953,7 +1385,8 @@
 (use "Ord")
 (use "RatAbsZero")
 (ng "L=0")
-(use "RatEqvTrans" (pt "PwlinLipC f max abs (SegmSlope (PwlinSuppUB f) (PwlinSuppUBVal f) a b)"))
+(use "RatEqvTrans"
+    (pt "PwlinLipC f max abs (SegmSlope (PwlinSuppUB f) (PwlinSuppUBVal f) a b)"))
 (simprat "PwlinLipC f == 0")
 (ng)
 (use "RatEqvSym")
@@ -968,6 +1401,18 @@
 (use "PwlinLipC f == 0")
 (save "PwlinOrderedZeroLipCPwlinEvalRat")
 
+;; PwlinValidZeroLipCPwlinEvalRat
+(set-goal "all f,c( PwlinValid f ->
+    PwlinLipC f == 0 -> (PwlinEvalRat f c) == 0)")
+(assume "f" "c" "fValid" "L=0")
+(simprat "PwlinOrderedZeroLipCPwlinEvalRat")
+(use "PwlinValidSuppLBValZero")
+(use "fValid")
+(use "L=0")
+(use "PwlinValidOrdered")
+(use "fValid")
+(save "PwlinValidZeroLipCPwlinEvalRat")
+
 ; We now move to prove Lipschitz continuity of entire piecewise linear
 ; functions. For this, we first prove it for all a,b that are smaller
 ; than the upper bound of the function's support. This holds true for
@@ -979,11 +1424,12 @@
         abs ((PwlinEvalRat f d0)+ ~(PwlinEvalRat f d1)) <=
             (PwlinLipC f) * abs (d0+ ~d1))")
 (ind)
-(assume "a" "d0" "d1" "d0<=d1" "fOrd" "d0UB" "d1UB")
+(assume "a" "b" "d0" "d1" "d0<=d1" "fOrd" "d0UB" "d1UB")
 (use "RatLeRefl")
 (ng #t)
-(use "RatEqvSym")
-(use "RatTimesZeroL")
+(simprat "RatTimesZeroL")
+(simprat (pf "b+ ~b == 0"))
+(auto)
 (assume "f" "IH" "a" "b" "d0" "d1" "d0<=d1" "ExtOrd" "d0UB" "d1UB")
 (cases (pt "d0 <= PwlinSuppUB f"))
 (assume "d0<=PwlinSuppUB f")
@@ -1129,11 +1575,10 @@
 (use "RatAbsCompat")
 (use "RatPlusCompat")
 (use "Truth")
-(use "RatEqvRefl")
-(simp "PwlinOrderedEvalRatSuppLtZero")
+(simprat "PwlinValidEvalRatSuppUBLe")
 (use "Truth")
+(use "RatLtToLe")
 (use "PwlinSuppUB f<d1")
-(use "PwlinValidOrdered")
 (use "fValid")
 (use "RatAbsCompat")
 (use "RatPlusCompat")
@@ -1172,8 +1617,8 @@
 (use "PwlinSuppUB f<d0")
 (use "d0<=d1")
 (assume "PwlinSuppUB f<d1")
-(simp "PwlinOrderedEvalRatSuppLtZero")
-(simp "PwlinOrderedEvalRatSuppLtZero")
+(simprat "PwlinValidEvalRatSuppUBLe")
+(simprat "PwlinValidEvalRatSuppUBLe")
 (ng #t)
 (use "RatLeTrans" (pt "PwlinLipC f * 0"))
 (simprat "RatTimesZeroR")
@@ -1181,11 +1626,11 @@
 (use "RatLeMonTimesR")
 (use "PwlinZeroLeLipC")
 (use "Truth")
+(use "RatLtToLe")
 (use "PwlinSuppUB f<d1")
-(use "PwlinValidOrdered")
 (use "fValid")
+(use "RatLtToLe")
 (use "PwlinSuppUB f<d0")
-(use "PwlinValidOrdered")
 (use "fValid")
 (save "PwlinRatLipschitzAux1")
 
@@ -1220,10 +1665,10 @@
 ; We now want to define the evaluation of a piecewise linear function at a real number.
 ; To prove that the resulting sequence of rational numbers is Cauchy, and thus a real
 ; number, we need to define a modulus of convergence. Since the function is L-Lipschitz,
-; it is easy to see that if M is the modulus of the input real number, then M + log_2(L)
-; is a modulus of convergence for the output sequence.
+; it is easy to see that if M is the modulus of the input real number, then
+; M(. + log_2(L) + 1) is a modulus of convergence for the output sequence.
 
-; Note: The modulus could be sharpened to M(q + PosLog(p0) -- PosLog(p1))
+; Note: The modulus could be sharpened to M(q + PosLog(p0) - PosLog(p1))
 (add-program-constant "LipschitzModulus" (py "rat => (pos => nat) => pos => nat"))
 (add-computation-rules
     "LipschitzModulus (0#p) M q" "M q"
@@ -1417,7 +1862,7 @@
 
 ; We can now view piecewise linear functions as continuous functions on the reals.
 ; Next, we will show that they are also well-defined, i.e. that they are compatible
-; with the equivalence relation on real numbers.
+; with structural equality and real equality.
 
 ;; ZeroLipCToZeroEval
 (set-goal "all f( (PwlinValid f) -> PwlinLipC f == 0 ->
@@ -1427,61 +1872,71 @@
 (assume "as" "M" "Rx")
 (intro 0)
 (assume "n")
-(use "PwlinOrderedZeroLipCPwlinEvalRat")
-(use "PwlinValidOrdered")
+(use "PwlinValidZeroLipCPwlinEvalRat")
 (use "fValid")
 (use "L=0")
 (save "ZeroLipCToZeroEval")
 
 ; TODO: Extract the ((L=0 -> P) -> (L=p#q -> P)) pattern into a lemma
 
-;; PwlinEvalCompatArg
-(set-goal "all f( (PwlinValid f) ->
-    all x,y( x===y -> (PwlinEval f x) === (PwlinEval f y)))")
-(assume "f" "fValid")
+;; PwlinEvalStructCompat
+(set-goal "all f,g( PwlinEqStruct f g -> (PwlinValid f) ->
+    all x,y( x===y -> (PwlinEval f x) === (PwlinEval g y)))")
+(assume "f" "g" "fEqg" "fValid")
+(inst-with-to "PwlinEqStructSym" (pt "f") (pt "g") "fEqg" "gEqf")
+(assert "PwlinValid g")
+(simp "PwlinValidStructCompat" (pt "f"))
+(use "fValid")
+(use "gEqf")
+(assume "gValid")
 (cases)
 (assume "as" "M")
 (cases)
 (assume "bs" "N" "x===y")
+(assert "Real(RealConstr as M)")
+(use "RealEqToReal0" (pt "RealConstr bs N"))
+(use "x===y")
+(assume "Rx")
+(assert "Real(RealConstr bs N)")
+(use "RealEqToReal1" (pt "RealConstr as M"))
+(use "x===y")
+(assume "Ry")
 (use "RealEqChar2")
 (use "PwlinEvalReal")
 (use "fValid")
-(use "RealEqToReal0" (pt "RealConstr bs N"))
-(use "x===y")
+(use "Rx")
 (use "PwlinEvalReal")
-(use "fValid")
-(use "RealEqToReal1" (pt "RealConstr as M"))
-(use "x===y")
+(use "gValid")
+(use "Ry")
 (assume "p")
 (cases (pt "PwlinLipC f == 0"))
 (assume "L=0")
 (intro 0 (pt "Zero"))
 (assume "n" "0<=n")
-(assert (pf "all z( Real z -> (PwlinEval f z)seq n == 0)"))
-(assume "z" "Rz")
+(simprat (pf "(PwlinEval f(RealConstr as M))seq n == 0"))
+(simprat (pf "(PwlinEval g(RealConstr bs N))seq n == 0"))
+(use "Truth")
+(simp (pf "0 = 0seq n"))
+(use "RealEqSElim")
+(use "ZeroLipCToZeroEval")
+(use "gValid")
+(simprat "PwlinLipCStructCompat" (pt "f"))
+(use "L=0")
+(use "gEqf")
+(use "Ry")
+(use "Truth")
 (simp (pf "0 = 0seq n"))
 (use "RealEqSElim")
 (use "ZeroLipCToZeroEval")
 (use "fValid")
 (use "L=0")
-(use "Rz")
+(use "Rx")
 (use "Truth")
-(assume "f(z)=0")
-(simprat "f(z)=0")
-(simprat "f(z)=0")
-(use "Truth")
-(use "RealEqToReal1" (pt "RealConstr as M"))
-(use "x===y")
-(use "RealEqToReal0" (pt "RealConstr bs N"))
-(use "x===y")
 (assume "L!=0")
 (assert "0 < PwlinLipC f")
-(use "RatNotLeToLt")
-(assume "L<=0")
-(use "L!=0")
-(use "RatLeAntiSym")
-(use "L<=0")
+(use "RatLeNotEqvToLt")
 (use "PwlinZeroLeLipC")
+(use "L!=0")
 (assume "0<PwlinLipC f")
 (cases (pt "PwlinLipC f"))
 (assume "k" "q1" "L=k#q1")
@@ -1510,9 +1965,13 @@
 (intro 0 (pt "n"))
 (assume "m" "n<=m")
 (ng #t)
-(use "RatLeTrans" (pt "PwlinLipC f * abs (as m+ ~(bs m))"))
+(use "RatLeTrans" (pt "PwlinLipC g * abs (as m+ ~(bs m))"))
+(simprat "PwlinEvalRatStructCompat" (pt "g") (pt "as m"))
 (use "PwlinRatLipschitz")
-(use "fValid")
+(use "gValid")
+(use "Truth")
+(use "fEqg")
+(simprat "PwlinLipCStructCompat" (pt "f"))
 (simp "L=k#q1")
 (simp "k=q0")
 (use "RatLeTrans" (pt "(q0#q1)*(1#2**(NatToPos(p + Succ(PosLog q0))))"))
@@ -1540,18 +1999,195 @@
 (use "PosLeMonTimes")
 (use "Truth")
 (use "Truth")
-(save "PwlinEvalCompatArg")
+(use "PwlinEqStructSym")
+(use "fEqg")
+(save "PwlinEvalStructCompat")
 
-; Since piecewise linear functions are defined by their values on rational numbers,
-; which are only defined up to equivalence, the functions themselves are also only
-; defined up to equivalence. We continue by making this equivalence relation explicit,
-; and proving that evaluation is also well-defined with respect to it.
+; We now move to define the equivalence relation on piecewise linear functions,
+; defined by equality of their evaluations at all real numbers. This is a weaker
+; notion of equality than structural equality, since if a vertex lies on the
+; line segment between two other vertices, it can be removed without changing the
+; evaluation of the function at any real number.
 
-; First, we move to refine two different piecwise linear functions, in
-; the sense of joining their vertices. This will not only help with the
-; definition of equivalence, but also with addition and other operations.
+; However, if two piecewise linear functions have vertices at the same positions,
+; then they are equivalent if and only if they are structurally equal. To use this,
+; we first introduce the notion of refinement, which allows us to add vertices to
+; a piecewise linear function without changing its evaluation.
 
-(break)
+; Refinement will be done in two steps. To refine f with g, we first override
+; g with f, i.e. we set the value of g at all its vertices to be equal to the
+; corresponding value of f. Then, we splice f with the updated g by joining
+; all vertices of f and g in the correct order.
+
+(add-program-constant "PwlinOverride" (py "pwlin => pwlin => pwlin"))
+(add-computation-rules
+    "PwlinOverride (Start a b) f"
+        "Start a (PwlinEvalRat f a)"
+    "PwlinOverride (Ext g a b) f"
+        "Ext (PwlinOverride g f) a (PwlinEvalRat f a)")
+        
+;; PwlinOverrideTotal
+(set-totality-goal "PwlinOverride")
+(fold-alltotal)
+(ind)
+(assume "a" "b")
+(fold-alltotal)
+(assume "f")
+(use "PwlinTotalVar")
+(assume "g" "IH" "a" "b")
+(fold-alltotal)
+(assume "f")
+(use "TotalPwlinExt")
+(use "IH")
+(use "PwlinTotalVar")
+(use "RatTotalVar")
+(use "RatTotalVar")
+(save "PwlinOverrideTotal")
+
+;; PwlinOverrideStructCompat
+(set-goal "all g0,g1( PwlinEqStruct g0 g1 ->
+    all f0,f1( PwlinEqStruct f0 f1 ->
+        PwlinEqStruct(PwlinOverride g0 f0) (PwlinOverride g1 f1)))")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1" "f0" "f1" "f0Eqf1")
+(ng)
+(split)
+(use "a0==a1")
+(use "PwlinEvalRatStructCompat")
+(use "f0Eqf1")
+(use "a0==a1")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH" "f0" "f1" "f0Eqf1")
+(ng)
+(msplit)
+(use "PwlinEvalRatStructCompat")
+(use "f0Eqf1")
+(use "a0==a1")
+(use "a0==a1")
+(use "IH")
+(use "f0Eqf1")
+(save "PwlinOverrideStructCompat")
+
+;; PwlinOverrideSuppUB
+(set-goal "all f,g(PwlinSuppUB(PwlinOverride g f) == (PwlinSuppUB g))")
+(assume "f")
+(cases)
+(assume "a" "b")
+(use "Truth")
+(assume "g" "a" "b")
+(use "Truth")
+(save "PwlinOverrideSuppUB")
+
+;; PwlinOverrideAbsorb
+(set-goal "all f,g,h( PwlinEqStruct
+    (PwlinOverride (PwlinOverride h g) f)
+    (PwlinOverride h f))")
+(assume "f" "g")
+(ind)
+(assume "a" "b")
+(use "Truth")
+(assume "h" "IH" "a" "b")
+(use "IH")
+(save "PwlinOverrideAbsorb")
+
+;; PwlinOrderedOverrideExtLeSuppUB
+(set-goal "all f,a,b( PwlinOrdered (Ext f a b) ->
+    all g(PwlinOrdered g -> PwlinSuppUB g <= PwlinSuppUB f ->
+        PwlinEqStruct(PwlinOverride g (Ext f a b)) (PwlinOverride g f)))")
+(assume "f" "a" "b" "fExtOrd")
+(ind)
+(assume "c" "d" "gOrd" "c<=fUB")
+(simp "PwlinOverride0CompRule")
+(simp "PwlinOverride0CompRule")
+(simp "PwlinEqStruct0CompRule")
+(split)
+(use "Truth")
+(use "PwlinOrderedEvalRatExtLe")
+(use "fExtOrd")
+(use "c<=fUB")
+(assume "g" "IH" "c" "d" "ExtOrd" "c<=fUB")
+(simp "PwlinOverride1CompRule")
+(simp "PwlinOverride1CompRule")
+(simp "PwlinEqStruct3CompRule")
+(msplit)
+(use "PwlinOrderedEvalRatExtLe")
+(use "fExtOrd")
+(use "c<=fUB")
+(use "Truth")
+(use "IH")
+(use "PwlinExtOrderedToOrdered" (pt "c") (pt "d"))
+(use "ExtOrd")
+(use "RatLtToLe")
+(use "RatLtLeTrans" (pt "c"))
+(use "PwlinExtOrderedSuppUBLt" (pt "d"))
+(use "ExtOrd")
+(use "c<=fUB")
+(save "PwlinOrderedOverrideExtLeSuppUB")
+
+;; PwlinOrderedOverrideRefl
+(set-goal "all f,g( PwlinEqStruct f g -> PwlinOrdered f ->
+    PwlinEqStruct(PwlinOverride f g) f)")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1" "fOrd")
+(ng)
+(use "RatEqvSym")
+(use "b0==b1")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH" "ExtOrd")
+(ng)
+(split)
+(simp "PwlinEqStructStructCompat" (pt "PwlinOverride h0 h1") (pt "h0"))
+(use "IH")
+(use "AndbElim0" (pt "PwlinSuppUB h0<a0"))
+(use "ExtOrd")
+(use "PwlinEqStructRefl")
+(use "PwlinOrderedOverrideExtLeSuppUB")
+(simp "PwlinOrderedStructCompat" (pt "Ext h0 a0 b0"))
+(use "ExtOrd")
+(use "PwlinEqStructSym")
+(ng)
+(msplit)
+(auto)
+(use "AndbElim0" (pt "PwlinSuppUB h0<a0"))
+(use "ExtOrd")
+(simprat "PwlinSuppUBStructCompat" (pt "h1"))
+(use "Truth")
+(use "h0Eqh1")
+(simp (pf "PwlinSuppUB h1<=a0 andb a0<=a1"))
+(ng)
+(simprat "SegmEvalCompat" (pt "PwlinSuppUB h1") (pt "PwlinSuppUBVal h1")
+    (pt "a0") (pt "b0") (pt "a0"))
+(use "SegmEvalUB")
+(assume "h1UP=a0")
+(assert "a0<a0")
+(use "RatLeLtTrans" (pt "PwlinSuppUB h1"))
+(use "RatLeRefl")
+(use "RatEqvSym")
+(use "h1UP=a0")
+(simprat "PwlinSuppUBStructCompat" (pt "h0"))
+(use "AndbElim1" (pt "PwlinOrdered h0"))
+(use "ExtOrd")
+(use "PwlinEqStructSym")
+(use "h0Eqh1")
+(assume "Absurd")
+(use "Absurd")
+(use "Truth")
+(use "RatEqvSym")
+(use "b0==b1")
+(use "RatEqvSym")
+(use "a0==a1")
+(use "Truth")
+(use "Truth")
+(split)
+(use "RatLtToLe")
+(simprat "PwlinSuppUBStructCompat" (pt "h0"))
+(use "AndbElim1" (pt "PwlinOrdered h0"))
+(use "ExtOrd")
+(use "PwlinEqStructSym")
+(use "h0Eqh1")
+(use "RatLeRefl")
+(use "a0==a1")
+(save "PwlinOrderedOverrideRefl")
+
+(Next: Define PwlinSplice)
 
 (add-program-constant "PwlinRefine" (py "pwlin => pwlin => pwlin"))
 (add-computation-rules
