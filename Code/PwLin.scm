@@ -613,6 +613,45 @@
 (use "a0==a1")
 (save "PwlinOrderedStructCompat")
 
+;; PwlinOrderedSuppLBLeSuppUB
+(set-goal "all f( PwlinOrdered f -> PwlinSuppLB f <= PwlinSuppUB f)")
+(ind)
+(assume "a" "b" "fOrd")
+(use "Truth")
+(assume "f" "IH" "a" "b" "ExtOrd")
+(ng)
+(use "RatLtToLe")
+(use "RatLeLtTrans" (pt "PwlinSuppUB f"))
+(use "IH")
+(use "AndbElim0" (pt "PwlinSuppUB f<a"))
+(use "ExtOrd")
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "ExtOrd")
+(save "PwlinOrderedSuppLBLeSuppUB")
+
+;; PwlinOrderedSuppLBEqSuppUBElim
+(set-goal "all f( PwlinOrdered f -> (PwlinSuppLB f == PwlinSuppUB f) ->
+    f = Start (PwlinSuppLB f) (PwlinSuppLBVal f))")
+(cases)
+(assume "a" "b" "fOrd" "SuppEq")
+(use "Truth")
+(assume "f" "a" "b" "ExtOrd" "SuppEq")
+(ng)
+(assert "a<a")
+(use "RatLeLtTrans" (pt "PwlinSuppLB f"))
+(use "RatLeRefl")
+(use "RatEqvSym")
+(use "SuppEq")
+(use "RatLeLtTrans" (pt "PwlinSuppUB f"))
+(use "PwlinOrderedSuppLBLeSuppUB")
+(use "AndbElim0" (pt "PwlinSuppUB f<a"))
+(use "ExtOrd")
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "ExtOrd")
+(assume "Absurd")
+(use "Absurd")
+(save "PwlinOrderedSuppLBEqSuppUBElim")
+
 ; We now say that a total piecewise linear function is valid, if it
 ; is ordered and its first and last segments are connected to the x-axis.
 
@@ -1117,6 +1156,33 @@
 (use "RatLtToLe")
 (use "PwlinSuppUB f<a")
 (save "PwlinOrderedEvalRatSuppUBSuppUBVal")
+
+;; PwlinOrderedEvalRatSuppLBSuppLBVal
+(set-goal "all f( PwlinOrdered f ->
+    PwlinEvalRat f (PwlinSuppLB f) == PwlinSuppLBVal f)")
+(ind)
+(assume "a" "b" "fOrd")
+(use "Truth")
+(assume "f" "IH" "a" "b" "ExtOrd")
+(ng)
+(cases (pt "PwlinSuppUB f<=PwlinSuppLB f andb PwlinSuppLB f<=a"))
+(assume "InRMSegm")
+(simp "PwlinOrderedSuppLBEqSuppUBElim")
+(ng)
+(use "SegmEvalLB")
+(use "RatLeAntiSym")
+(use "PwlinOrderedSuppLBLeSuppUB")
+(use "AndbElim0" (pt "PwlinSuppUB f<a"))
+(use "ExtOrd")
+(use "AndbElim0" (pt "PwlinSuppLB f<=a"))
+(use "InRMSegm")
+(use "AndbElim0" (pt "PwlinSuppUB f<a"))
+(use "ExtOrd")
+(assume "NotInRMSegm")
+(use "IH")
+(use "AndbElim0" (pt "PwlinSuppUB f<a"))
+(use "ExtOrd")
+(save "PwlinOrderedEvalRatSuppLBSuppLBVal")
 
 ;; PwlinValidEvalRatSuppUBLeAux
 (set-goal "all f,c( PwlinSuppLBVal f==0 -> PwlinOrdered f ->
@@ -2003,21 +2069,401 @@
 (use "fEqg")
 (save "PwlinEvalStructCompat")
 
-; We now move to define the equivalence relation on piecewise linear functions,
-; defined by equality of their evaluations at all real numbers. This is a weaker
-; notion of equality than structural equality, since if a vertex lies on the
-; line segment between two other vertices, it can be removed without changing the
-; evaluation of the function at any real number.
+; Next we move to create operations for extending and combining piecewise linear
+; functions. The operations we want are as follows:
+;  - Append: Add all the vertices of one function to the right of another function.
+;  - Override: Override the values of a function at all its vertices with the
+;              values of another function at the same vertices.
+;  - Splice: Combine the vertices of two functions into one function, keeping
+;            the order of the vertices intact.
+;  - Refine: Add the vertices of one function to another function, while keeping
+;            the functions equivalent.
 
-; However, if two piecewise linear functions have vertices at the same positions,
-; then they are equivalent if and only if they are structurally equal. To use this,
-; we first introduce the notion of refinement, which allows us to add vertices to
-; a piecewise linear function without changing its evaluation.
+(add-program-constant "PwlinAppend" (py "pwlin => pwlin => pwlin"))
+(add-computation-rules
+    "PwlinAppend f (Start a b)" "Ext f a b"
+    "PwlinAppend f (Ext g a b)" "Ext (PwlinAppend f g) a b")
+    
+;; PwlinAppendTotal
+(set-totality-goal "PwlinAppend")
+(fold-alltotal)
+(assume "f")
+(fold-alltotal)
+(ind)
+(assume "a" "b")
+(use "PwlinTotalVar")
+(assume "g" "IH" "a" "b")
+(use "TotalPwlinExt")
+(use "IH")
+(use "RatTotalVar")
+(use "RatTotalVar")
+(save "PwlinAppendTotal")
 
-; Refinement will be done in two steps. To refine f with g, we first override
-; g with f, i.e. we set the value of g at all its vertices to be equal to the
-; corresponding value of f. Then, we splice f with the updated g by joining
-; all vertices of f and g in the correct order.
+;; PwlinAppendStructCompat
+(set-goal "all f0,f1( PwlinEqStruct f0 f1 ->
+    all g0,g1( PwlinEqStruct g0 g1 ->
+        PwlinEqStruct(PwlinAppend f0 g0) (PwlinAppend f1 g1)))")
+(assume "f0" "f1" "f0Eqf1")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
+(ng)
+(msplit)
+(auto)
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH")
+(ng)
+(msplit)
+(auto)
+(save "PwlinAppendStructCompat")
+
+;; PwlinAppendSuppUB
+(set-goal "all f,g(PwlinSuppUB(PwlinAppend f g) == (PwlinSuppUB g))")
+(assume "f")
+(cases)
+(assume "a" "b")
+(use "Truth")
+(assume "g" "a" "b")
+(use "Truth")
+(save "PwlinAppendSuppUB")
+
+;; PwlinAppendSuppUBVal
+(set-goal "all f,g(PwlinSuppUBVal(PwlinAppend f g) == (PwlinSuppUBVal g))")
+(assume "f")
+(cases)
+(assume "a" "b")
+(use "Truth")
+(assume "g" "a" "b")
+(use "Truth")
+(save "PwlinAppendSuppUBVal")
+
+;; PwlinAppendSuppLB
+(set-goal "all f,g(PwlinSuppLB(PwlinAppend f g) == (PwlinSuppLB f))")
+(assume "f")
+(ind)
+(assume "a" "b")
+(use "Truth")
+(assume "g" "IH" "a" "b")
+(use "IH")
+(save "PwlinAppendSuppLB")
+
+;; PwlinAppendSuppLBVal
+(set-goal "all f,g(PwlinSuppLBVal(PwlinAppend f g) == (PwlinSuppLBVal f))")
+(assume "f")
+(ind)
+(assume "a" "b")
+(use "Truth")
+(assume "g" "IH" "a" "b")
+(use "IH")
+(save "PwlinAppendSuppLBVal")
+
+;; PwlinAppendOrdered
+(set-goal "all f,g( PwlinOrdered f -> PwlinOrdered g ->
+    PwlinSuppUB f < PwlinSuppLB g -> PwlinOrdered(PwlinAppend f g))")
+(assume "f")
+(ind)
+(assume "a" "b" "fOrd" "gOrd" "fUB<a")
+(ng)
+(split)
+(use "fOrd")
+(use "fUB<a")
+(assume "g" "IH" "a" "b" "fOrd" "ExtOrd" "fUB<gLB")
+(ng)
+(split)
+(use "IH")
+(use "fOrd")
+(use "AndbElim0" (pt "PwlinSuppUB g<a"))
+(use "ExtOrd")
+(use "fUB<gLB")
+(simprat "PwlinAppendSuppUB")
+(use "AndbElim1" (pt "PwlinOrdered g"))
+(use "ExtOrd")
+(save "PwlinAppendOrdered")
+
+;; PwlinAppendOrderedElim
+(set-goal "all f,g( PwlinOrdered(PwlinAppend f g) ->
+    PwlinOrdered f andb PwlinOrdered g andb PwlinSuppUB f < PwlinSuppLB g)")
+(assume "f")
+(ind)
+(assume "a" "b" "AppOrd")
+(ng)
+(use "AppOrd")
+(assume "g" "IH" "a" "b" "AppOrd")
+(ng)
+(msplit)
+(use "AndbElim1" (pt "PwlinOrdered g"))
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "IH")
+(use "AndbElim0" (pt "PwlinSuppUB(PwlinAppend f g)<a"))
+(use "AppOrd")
+(split)
+(use "AndbElim0" (pt "PwlinSuppUB f<PwlinSuppLB g"))
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "IH")
+(use "AndbElim0" (pt "PwlinSuppUB(PwlinAppend f g)<a"))
+(use "AppOrd")
+(simprat "<-" "PwlinAppendSuppUB" (pt "f"))
+(use "AndbElim1" (pt "PwlinOrdered(PwlinAppend f g)"))
+(use "AppOrd")
+(use "AndbElim0" (pt "PwlinOrdered g andb PwlinSuppUB f < PwlinSuppLB g"))
+(use "IH")
+(use "AndbElim0" (pt "PwlinSuppUB(PwlinAppend f g)<a"))
+(use "AppOrd")
+(save "PwlinAppendOrderedElim")
+
+;; PwlinAppendOrderedToLeftOrdered
+(set-goal "all f,g( PwlinOrdered(PwlinAppend f g) -> PwlinOrdered f)")
+(assume "f" "g" "AppOrd")
+(use "AndbElim0" (pt "PwlinOrdered g andb PwlinSuppUB f < PwlinSuppLB g"))
+(use "PwlinAppendOrderedElim")
+(use "AppOrd")
+(save "PwlinAppendOrderedToLeftOrdered")
+
+;; PwlinAppendOrderedToRightOrdered
+(set-goal "all f,g( PwlinOrdered(PwlinAppend f g) -> PwlinOrdered g)")
+(assume "f" "g" "AppOrd")
+(use "AndbElim0" (pt "PwlinSuppUB f < PwlinSuppLB g"))
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "PwlinAppendOrderedElim")
+(use "AppOrd")
+(save "PwlinAppendOrderedToRightOrdered")
+
+;; PwlinAppendOrderedToSuppUBLtSuppLB
+(set-goal "all f,g( PwlinOrdered(PwlinAppend f g) -> PwlinSuppUB f < PwlinSuppLB g)")
+(assume "f" "g" "AppOrd")
+(use "AndbElim1" (pt "PwlinOrdered g"))
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "PwlinAppendOrderedElim")
+(use "AppOrd")
+(save "PwlinAppendOrderedToSuppUBLtSuppLB")
+
+;; PwlinAppendValid
+(set-goal "all f,g( PwlinValid f -> PwlinValid g ->
+    PwlinSuppUB f < PwlinSuppLB g ->
+        PwlinValid(PwlinAppend f g))")
+(assume "f" "g" "fValid" "gValid" "fUB<gLB")
+(ng #t)
+(msplit)
+(simprat "PwlinAppendSuppUBVal")
+(use "PwlinValidSuppUBValZero")
+(use "gValid")
+(simprat "PwlinAppendSuppLBVal")
+(use "PwlinValidSuppLBValZero")
+(use "fValid")
+(use "PwlinAppendOrdered")
+(use "PwlinValidOrdered")
+(use "fValid")
+(use "PwlinValidOrdered")
+(use "gValid")
+(use "fUB<gLB")
+(save "PwlinAppendValid")
+
+;; PwlinAppendEvalRatLeft
+(set-goal "all f,g,c( PwlinOrdered (PwlinAppend f g) ->
+    c <= PwlinSuppUB f -> PwlinEvalRat(PwlinAppend f g) c == PwlinEvalRat f c)")
+(assume "f")
+(ind)
+(assume "a" "b" "c" "AppOrd" "c<=fUB")
+(simp "PwlinAppend0CompRule")
+(use "PwlinOrderedEvalRatExtLe")
+(use "AppOrd")
+(use "c<=fUB")
+(assume "g" "IH" "a" "b" "c" "AppExtOrd" "c<=fUB")
+(assert "PwlinOrdered(PwlinAppend f g)")
+(ng)
+(use "AndbElim0" (pt "PwlinSuppUB(PwlinAppend f g)<a"))
+(use "AppExtOrd")
+(assume "AppOrd")
+(simp "PwlinAppend1CompRule")
+(use "RatEqvTrans" (pt "PwlinEvalRat(PwlinAppend f g) c"))
+(use "PwlinOrderedEvalRatExtLe")
+(use "AppExtOrd")
+(simprat "PwlinAppendSuppUB")
+(use "RatLeTrans" (pt "PwlinSuppUB f"))
+(use "c<=fUB")
+(use "RatLeTrans" (pt "PwlinSuppLB g"))
+(use "RatLtToLe")
+(use "PwlinAppendOrderedToSuppUBLtSuppLB")
+(use "AppOrd")
+(use "PwlinOrderedSuppLBLeSuppUB")
+(use "PwlinAppendOrderedToRightOrdered" (pt "f"))
+(use "AppOrd")
+(use "IH")
+(use "AppOrd")
+(use "c<=fUB")
+(save "PwlinAppendEvalRatLeft")
+
+;; PwlinAppendEvalRatRight
+(set-goal "all f,g,c( PwlinOrdered (PwlinAppend f g) ->
+    PwlinSuppLB g <= c -> c <= PwlinSuppUB g ->
+        PwlinEvalRat(PwlinAppend f g) c == PwlinEvalRat g c)")
+(assume "f")
+(ind)
+(assume "a" "b" "c" "AppOrd" "gLB<=c" "c<=gUB")
+(ng)
+(simp (pf "PwlinSuppUB f<=c andb c<=a"))
+(ng)
+(simprat "SegmEvalCompat" (pt "PwlinSuppUB f") (pt "PwlinSuppUBVal f")
+    (pt "a") (pt "b") (pt "a"))
+(use "SegmEvalUB")
+(use "RatLtToNotEqv")
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "AppOrd")
+(use "RatLeAntiSym")
+(auto)
+(split)
+(use "RatLtToLe")
+(use "RatLtLeTrans" (pt "a"))
+(use "AndbElim1" (pt "PwlinOrdered f"))
+(use "AppOrd")
+(use "gLB<=c")
+(use "c<=gUB")
+(assume "g" "IH" "a" "b" "c" "AppExtOrd" "gLB<=c" "c<=gUB")
+(ng)
+(cases (pt "PwlinSuppUB g<=c andb c<=a"))
+(assume "InRMSegm")
+(simp (pf "PwlinSuppUB(PwlinAppend f g)<=c andb c<=a"))
+(ng)
+(use "SegmEvalCompat")
+(use "PwlinAppendSuppUB")
+(use "PwlinAppendSuppUBVal")
+(auto)
+(split)
+(simprat "PwlinAppendSuppUB")
+(use "AndbElim0" (pt "c<=a"))
+(use "InRMSegm")
+(use "c<=gUB")
+(assume "NotInRMSegm")
+(simp (pf "(PwlinSuppUB(PwlinAppend f g) <= c andb c <= a) -> F"))
+(use "IH")
+(use "AndbElim0" (pt "PwlinSuppUB(PwlinAppend f g)<a"))
+(use "AppExtOrd")
+(use "gLB<=c")
+(use "RatLtToLe")
+(use "RatNotLeToLt")
+(assume "gUB<=c")
+(use "NotInRMSegm")
+(split)
+(auto)
+(assume "Absurd")
+(use "NotInRMSegm")
+(split)
+(simprat "<-" "PwlinAppendSuppUB" (pt "f"))
+(use "AndbElim0" (pt "c<=a"))
+(use "Absurd")
+(use "c<=gUB")
+(save "PwlinAppendEvalRatRight")
+
+;; PwlinAppendEvalRatMiddleStrict
+(set-goal "all f,g,c( PwlinOrdered (PwlinAppend f g) ->
+    PwlinSuppUB f < c -> c < PwlinSuppLB g ->
+        PwlinEvalRat(PwlinAppend f g) c ==
+        cSegmEval (PwlinSuppUB f) (PwlinSuppUBVal f)
+                  (PwlinSuppLB g) (PwlinSuppLBVal g) c)")
+(assume "f")
+(ind)
+(assume "a" "b" "c" "AppOrd" "fUB<c" "c<gLB")
+(ng)
+(simp (pf "PwlinSuppUB f<=c andb c<=a"))
+(use "Truth")
+(split)
+(use "RatLtToLe")
+(use "fUB<c")
+(use "RatLtToLe")
+(use "c<gLB")
+(assume "g" "IH" "a" "b" "c" "AppExtOrd" "fUB<c" "c<gLB")
+(ng)
+(assert "PwlinOrdered(PwlinAppend f g)")
+(use "AndbElim0" (pt "PwlinSuppUB(PwlinAppend f g)<a"))
+(use "AppExtOrd")
+(assume "AppOrd")
+(simp (pf "(PwlinSuppUB(PwlinAppend f g) <= c andb c <= a) -> F"))
+(use "IH")
+(use "AppOrd")
+(use "fUB<c")
+(use "c<gLB")
+(assume "InRMSegm")
+(assert "c<c")
+(use "RatLtLeTrans" (pt "PwlinSuppLB g"))
+(use "c<gLB")
+(use "RatLeTrans" (pt "PwlinSuppUB g"))
+(use "PwlinOrderedSuppLBLeSuppUB")
+(use "PwlinAppendOrderedToRightOrdered" (pt "f"))
+(use "AppOrd")
+(simprat "<-" "PwlinAppendSuppUB" (pt "f"))
+(use "AndbElim0" (pt "c<=a"))
+(use "InRMSegm")
+(assume "Absurd")
+(use "Absurd")
+(save "PwlinAppendEvalRatMiddleStrict")
+
+;; PwlinAppendEvalRatMiddle
+(set-goal "all f,g,c( PwlinOrdered (PwlinAppend f g) ->
+    PwlinSuppUB f <= c -> c <= PwlinSuppLB g ->
+        PwlinEvalRat(PwlinAppend f g) c ==
+        cSegmEval (PwlinSuppUB f) (PwlinSuppUBVal f)
+                  (PwlinSuppLB g) (PwlinSuppLBVal g) c)")
+(assume "f" "g" "c" "AppOrd" "fUB<=c" "c<=gLB")
+(cases (pt "c==PwlinSuppUB f"))
+(assume "c==fUB")
+(use "RatEqvTrans" (pt "PwlinSuppUBVal f"))
+(use "RatEqvTrans" (pt "PwlinEvalRat f c"))
+(use "PwlinAppendEvalRatLeft")
+(use "AppOrd")
+(use "RatLeRefl")
+(use "c==fUB")
+(simprat "PwlinEvalRatStructCompat" (pt "f") (pt "PwlinSuppUB f"))
+(use "PwlinOrderedEvalRatSuppUBSuppUBVal")
+(use "PwlinAppendOrderedToLeftOrdered" (pt "g"))
+(use "AppOrd")
+(use "c==fUB")
+(use "PwlinEqStructRefl")
+(use "RatEqvSym")
+(simprat "SegmEvalCompat" (pt "PwlinSuppUB f") (pt "PwlinSuppUBVal f")
+    (pt "PwlinSuppLB g") (pt "PwlinSuppLBVal g") (pt "PwlinSuppUB f"))
+(use "SegmEvalLB")
+(auto)
+(assume "c!=fUB")
+(cases (pt "PwlinSuppLB g==c"))
+(assume "gLB==c")
+(use "RatEqvTrans" (pt "PwlinSuppLBVal g"))
+(use "RatEqvTrans" (pt "PwlinEvalRat g c"))
+(use "PwlinAppendEvalRatRight")
+(use "AppOrd")
+(use "RatLeRefl")
+(use "gLB==c")
+(use "RatLeTrans" (pt "PwlinSuppLB g"))
+(use "RatLeRefl")
+(use "RatEqvSym")
+(use "gLB==c")
+(use "PwlinOrderedSuppLBLeSuppUB")
+(use "PwlinAppendOrderedToRightOrdered" (pt "f"))
+(use "AppOrd")
+(simprat "PwlinEvalRatStructCompat" (pt "g") (pt "PwlinSuppLB g"))
+(use "PwlinOrderedEvalRatSuppLBSuppLBVal")
+(use "PwlinAppendOrderedToRightOrdered" (pt "f"))
+(use "AppOrd")
+(use "RatEqvSym")
+(use "gLB==c")
+(use "PwlinEqStructRefl")
+(use "RatEqvSym")
+(simprat "SegmEvalCompat" (pt "PwlinSuppUB f") (pt "PwlinSuppUBVal f")
+    (pt "PwlinSuppLB g") (pt "PwlinSuppLBVal g") (pt "PwlinSuppLB g"))
+(use "SegmEvalUB")
+(assume "fUB=gLB")
+(use "c!=fUB")
+(simprat "<-" "gLB==c")
+(use "RatEqvSym")
+(use "fUB=gLB")
+(use "RatEqvSym")
+(use "gLB==c")
+(auto)
+(assume "gLB!=c")
+(use "PwlinAppendEvalRatMiddleStrict")
+(use "AppOrd")
+(use "RatLeNotEqvToLt")
+(auto)
+(use "RatLeNotEqvToLt")
+(auto)
+(save "PwlinAppendEvalRatMiddle")
 
 (add-program-constant "PwlinOverride" (py "pwlin => pwlin => pwlin"))
 (add-computation-rules
@@ -2077,17 +2523,22 @@
 (use "Truth")
 (save "PwlinOverrideSuppUB")
 
-;; PwlinOverrideAbsorb
-(set-goal "all f,g,h( PwlinEqStruct
-    (PwlinOverride (PwlinOverride h g) f)
-    (PwlinOverride h f))")
-(assume "f" "g")
+;; PwlinOverrideOrdered
+(set-goal "all f,g( PwlinOrdered g -> PwlinOrdered(PwlinOverride g f))")
+(assume "f")
 (ind)
-(assume "a" "b")
+(assume "a" "b" "gOrd")
 (use "Truth")
-(assume "h" "IH" "a" "b")
+(assume "g" "IH" "a" "b" "ExtOrd")
+(ng)
+(split)
 (use "IH")
-(save "PwlinOverrideAbsorb")
+(use "AndbElim0" (pt "PwlinSuppUB g<a"))
+(use "ExtOrd")
+(simprat "PwlinOverrideSuppUB")
+(use "AndbElim1" (pt "PwlinOrdered g"))
+(use "ExtOrd")
+(save "PwlinOverrideOrdered")
 
 ;; PwlinOrderedOverrideExtLeSuppUB
 (set-goal "all f,a,b( PwlinOrdered (Ext f a b) ->
@@ -2186,6 +2637,156 @@
 (use "RatLeRefl")
 (use "a0==a1")
 (save "PwlinOrderedOverrideRefl")
+
+;; PwlinOverrideAbsorbL
+(set-goal "all f,g,h( PwlinEqStruct
+    (PwlinOverride (PwlinOverride h g) f)
+    (PwlinOverride h f))")
+(assume "f" "g")
+(ind)
+(assume "a" "b")
+(use "Truth")
+(assume "h" "IH" "a" "b")
+(use "IH")
+(save "PwlinOverrideAbsorbL")
+
+;; PwlinOverrideAbsorbR
+(set-goal "all f,g( PwlinOrdered g -> PwlinEqStruct
+    (PwlinOverride g (PwlinOverride g f))
+    (PwlinOverride g f))")
+(assume "f")
+(ind)
+(assume "a" "b" "gOrd")
+(use "Truth")
+(assume "g" "IH" "a" "b" "ExtOrd")
+(ng)
+(split)
+(use "PwlinEqStructTrans" (pt "PwlinOverride g(PwlinOverride g f)"))
+(use "PwlinOrderedOverrideExtLeSuppUB")
+(ng)
+(split)
+(use "PwlinOverrideOrdered")
+(use "AndbElim0" (pt "PwlinSuppUB g<a"))
+(use "ExtOrd")
+(simprat "PwlinOverrideSuppUB")
+(use "AndbElim1" (pt "PwlinOrdered g"))
+(use "ExtOrd")
+(use "AndbElim0" (pt "PwlinSuppUB g<a"))
+(use "ExtOrd")
+(simprat "PwlinOverrideSuppUB")
+(use "Truth")
+(use "IH")
+(use "AndbElim0" (pt "PwlinSuppUB g<a"))
+(use "ExtOrd")
+(simp (pf "PwlinSuppUB(PwlinOverride g f)<=a"))
+(ng)
+(use "SegmEvalUB")
+(use "RatLtToNotEqv")
+(simprat "PwlinOverrideSuppUB")
+(use "AndbElim1" (pt "PwlinOrdered g"))
+(use "ExtOrd")
+(use "RatLtToLe")
+(simprat "PwlinOverrideSuppUB")
+(use "AndbElim1" (pt "PwlinOrdered g"))
+(use "ExtOrd")
+(save "PwlinOverrideAbsorbR")
+
+(Introduce Some Vertex Join :D)
+
+(add-program-constant "PwlinSplice" (py "pwlin => pwlin => pwlin"))
+(add-computation-rules
+    "PwlinSplice (Start a b) (Start c d)"
+        "[if (a == c) (Start a b)
+            [if (a < c) (Ext (Start a b) c d) (Ext (Start c d) a b)]]"
+        "PwlinSplice (Ext f a b) (Start c d)"
+            "[if (PwlinSuppUB f < c)
+                (PwlinAppend f (PwlinSplice (Start a b) (Start c d)))
+                (Ext (PwlinSplice f (Start c d)) a b)]"
+        "PwlinSplice f (Ext g a b)"
+            "PwlinSplice (PwlinSplice f g) (Start a b)")
+            
+;; PwlinSpliceTotal
+(set-totality-goal "PwlinSplice")
+(assert "all c,d,f^(TotalPwlin f^ -> TotalPwlin(PwlinSplice f^ (Start c d)))")
+(assume "c" "d")
+(fold-alltotal)
+(ind)
+(assume "a" "b")
+(use "PwlinTotalVar")
+(assume "f" "IH" "a" "b")
+(simp "PwlinSplice1CompRule")
+(cases (pt "PwlinSuppUB f<c"))
+(assume "fUB<c")
+(use "PwlinAppendTotal")
+(use "PwlinTotalVar")
+(use "PwlinTotalVar")
+(assume "fUB!<c")
+(use "TotalPwlinExt")
+(use "IH")
+(use "RatTotalVar")
+(use "RatTotalVar")
+(assume "IH0")
+(assert "all g,f(TotalPwlin(PwlinSplice f g))")
+(ind)
+(assume "c" "d" "f")
+(use "IH0")
+(use "PwlinTotalVar")
+(assume "g" "IH1" "c" "d" "f")
+(ng)
+(use "IH0")
+(use "IH1")
+(assume "Aux")
+(fold-alltotal)
+(assume "f")
+(fold-alltotal)
+(assume "g")
+(use "Aux")
+(save "PwlinSpliceTotal")
+
+;; PwlinSpliceStructCompat
+(set-goal "all f0,f1( PwlinEqStruct f0 f1 ->
+    all g0,g1( PwlinEqStruct g0 g1 ->
+        PwlinEqStruct(PwlinSplice f0 g0) (PwlinSplice f1 g1)))")
+(assert "all c0,d0,c1,d1( c0==c1 -> d0==d1 ->
+    all f0,f1( PwlinEqStruct f0 f1 ->
+        PwlinEqStruct(PwlinSplice f0 (Start c0 d0)) (PwlinSplice f1 (Start c1 d1))))")
+(assume "c0" "d0" "c1" "d1" "c0==c1" "d0==d1")
+(use "PwlinEqStructChar")
+(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
+(ng)
+(simp (pf "(a0==c0) = (a1==c1)"))
+(simp (pf "(a0<c0) = (a1<c1)"))
+(cases (pt "a1==c1"))
+(assume "a1==c1")
+(ng)
+(msplit)
+(auto)
+(assume "a1!=c1")
+(cases (pt "a1<c1"))
+(assume "a1<c1")
+(ng)
+(msplit)
+(auto)
+(split)
+(auto)
+(assume "a1!<c1")
+(ng)
+(msplit)
+(auto)
+(split)
+(auto)
+(use "RatLtCompat")
+(auto)
+(use "RatEqvCompat")
+(auto)
+(assume "h0" "h1" "a0" "b0" "a1" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH")
+(simp "PwlinSplice1CompRule")
+(simp "PwlinSplice1CompRule")
+(simp (pf "(PwlinSuppUB h0<c0) = (PwlinSuppUB h1<c1)"))
+(cases (pt "PwlinSuppUB h1<c1"))
+(assume "h1UB<c1")
+(use "PwlinAppendStructCompat")
+(auto)
 
 (Next: Define PwlinSplice)
 
@@ -2932,6 +3533,22 @@
 (use "fValid")
 (use "gOrd")
 (save "PwlinRefineEval")
+
+; We now move to define the equivalence relation on piecewise linear functions,
+; defined by equality of their evaluations at all real numbers. This is a weaker
+; notion of equality than structural equality, since if a vertex lies on the
+; line segment between two other vertices, it can be removed without changing the
+; evaluation of the function at any real number.
+
+; However, if two piecewise linear functions have vertices at the same positions,
+; then they are equivalent if and only if they are structurally equal. To use this,
+; we first introduce the notion of refinement, which allows us to add vertices to
+; a piecewise linear function without changing its evaluation.
+
+; Refinement will be done in two steps. To refine f with g, we first override
+; g with f, i.e. we set the value of g at all its vertices to be equal to the
+; corresponding value of f. Then, we splice f with the updated g by joining
+; all vertices of f and g in the correct order.
 
 ; Now that we have shown that refinement preserves all the properties we care
 ; about, we can define the equivalence relation on piecewise linear functions.
