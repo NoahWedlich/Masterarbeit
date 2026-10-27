@@ -2074,6 +2074,9 @@
 ;  - Append: Add all the vertices of one function to the right of another function.
 ;  - Override: Override the values of a function at all its vertices with the
 ;              values of another function at the same vertices.
+;  - VertexJoin: Combines two vertices into a piecewise linear function, while
+;                keeping them in the correct order. This is used as a building
+;                block for splicing
 ;  - Splice: Combine the vertices of two functions into one function, keeping
 ;            the order of the vertices intact.
 ;  - Refine: Add the vertices of one function to another function, while keeping
@@ -2691,16 +2694,170 @@
 (use "ExtOrd")
 (save "PwlinOverrideAbsorbR")
 
-(Introduce Some Vertex Join :D)
+(add-program-constant "VertexJoin" (py "rat => rat => rat => rat => pwlin"))
+(add-computation-rules
+    "VertexJoin a b c d"
+        "[if (a == c) (Start a b)
+            [if (a < c) (Ext (Start a b) c d) (Ext (Start c d) a b)]]")
+
+;; VertexJoinTotal
+(set-totality-goal "VertexJoin")
+(fold-alltotal)
+(assume "a")
+(fold-alltotal)
+(assume "b")
+(fold-alltotal)
+(assume "c")
+(fold-alltotal)
+(assume "d")
+(use "PwlinTotalVar")
+(save "VertexJoinTotal")
+
+;; VertJoin
+(set-goal "all a,b,c,d( exl f f = VertexJoin a b c d)")
+(assume "a" "b" "c" "d")
+(intro 0 (pt "VertexJoin a b c d"))
+(use "Truth")
+(save "VertJoin")
+
+(animate "VertJoin")
+
+;; VertJoinExFree
+(set-goal "all a,b,c,d( cVertJoin a b c d = VertexJoin a b c d)")
+(strip)
+(use "Truth")
+(save "VertJoinExFree")
+
+(deanimate "VertJoin")
+
+;; VertJoinTotal
+(set-totality-goal "cVertJoin")
+(fold-alltotal)
+(assume "a")
+(fold-alltotal)
+(assume "b")
+(fold-alltotal)
+(assume "c")
+(fold-alltotal)
+(assume "d")
+(use "PwlinTotalVar")
+(save "VertJoinTotal")
+
+;; VertJoinStructCompat
+(set-goal "all a0,b0,c0,d0,a1,b1,c1,d1(
+    a0==a1 -> b0==b1 -> c0==c1 -> d0==d1 ->
+        PwlinEqStruct (cVertJoin a0 b0 c0 d0) (cVertJoin a1 b1 c1 d1))")
+(assume "a0" "b0" "c0" "d0" "a1" "b1" "c1" "d1" "aEq" "bEq" "cEq" "dEq")
+(simp "VertJoinExFree")
+(simp "VertJoinExFree")
+(ng)
+(simp (pf "(a0==c0) = (a1==c1)"))
+(simp (pf "(a0<c0) = (a1<c1)"))
+(cases (pt "a1==c1"))
+(assume "a1==c1")
+(ng)
+(msplit)
+(auto)
+(assume "a1!=c1")
+(cases (pt "a1<c1"))
+(assume "a1<c1")
+(ng)
+(msplit)
+(auto)
+(split)
+(auto)
+(assume "a1!<c1")
+(ng)
+(msplit)
+(auto)
+(split)
+(auto)
+(use "RatLtCompat")
+(auto)
+(use "RatEqvCompat")
+(auto)
+(save "VertJoinStructCompat")
+
+;; VertJoinSuppUB
+(set-goal "all a,b,c,d( PwlinSuppUB(cVertJoin a b c d) == a max c)")
+(assume "a" "b" "c" "d")
+(simp "VertJoinExFree")
+(ng)
+(cases (pt "a==c"))
+(assume "a==c")
+(use "RatEqvSym")
+(use "RatEqvRefl")
+(use "RatMaxEq1")
+(use "RatLeRefl")
+(use "RatEqvSym")
+(use "a==c")
+(assume "a!=c")
+(cases (pt "a<c"))
+(assume "a<c")
+(use "RatEqvSym")
+(use "RatMaxEq2")
+(use "RatLtToLe")
+(use "a<c")
+(assume "a!<c")
+(use "RatEqvSym")
+(use "RatEqvRefl")
+(use "RatMaxEq1")
+(use "RatNotLtToLe")
+(use "a!<c")
+(save "VertJoinSuppUB")
+
+;; VertJoinSuppLB
+(set-goal "all a,b,c,d( PwlinSuppLB(cVertJoin a b c d) == a min c)")
+(assume "a" "b" "c" "d")
+(simp "VertJoinExFree")
+(ng)
+(cases (pt "a==c"))
+(assume "a==c")
+(use "RatEqvSym")
+(use "RatEqvRefl")
+(use "RatMinEq1")
+(use "RatLeRefl")
+(use "a==c")
+(assume "a!=c")
+(cases (pt "a<c"))
+(assume "a<c")
+(use "RatEqvSym")
+(use "RatEqvRefl")
+(use "RatMinEq1")
+(use "RatLtToLe")
+(use "a<c")
+(assume "a!<c")
+(use "RatEqvSym")
+(use "RatMinEq2")
+(use "RatNotLtToLe")
+(use "a!<c")
+(save "VertJoinSuppLB")
+
+;; VertJoinOrdered
+(set-goal "all a,b,c,d( PwlinOrdered(cVertJoin a b c d))")
+(assume "a" "b" "c" "d")
+(simp "VertJoinExFree")
+(ng)
+(cases (pt "a==c"))
+(assume "a==c")
+(use "Truth")
+(assume "a!=c")
+(cases (pt "a<c"))
+(assume "a<c")
+(use "a<c")
+(assume "a!<c")
+(use "RatNotEqvNotLtToLt")
+(use "a!=c")
+(use "a!<c")
+(save "VertJoinOrdered")
 
 (add-program-constant "PwlinSplice" (py "pwlin => pwlin => pwlin"))
 (add-computation-rules
     "PwlinSplice (Start a b) (Start c d)"
-        "[if (a == c) (Start a b)
-            [if (a < c) (Ext (Start a b) c d) (Ext (Start c d) a b)]]"
+        "cVertJoin a b c d"
         "PwlinSplice (Ext f a b) (Start c d)"
             "[if (PwlinSuppUB f < c)
-                (PwlinAppend f (PwlinSplice (Start a b) (Start c d)))
+                (PwlinAppend f (cVertJoin a b c d))
                 (Ext (PwlinSplice f (Start c d)) a b)]"
         "PwlinSplice f (Ext g a b)"
             "PwlinSplice (PwlinSplice f g) (Start a b)")
@@ -2753,40 +2910,39 @@
 (assume "c0" "d0" "c1" "d1" "c0==c1" "d0==d1")
 (use "PwlinEqStructChar")
 (assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1")
-(ng)
-(simp (pf "(a0==c0) = (a1==c1)"))
-(simp (pf "(a0<c0) = (a1<c1)"))
-(cases (pt "a1==c1"))
-(assume "a1==c1")
-(ng)
-(msplit)
+(use "VertJoinStructCompat")
 (auto)
-(assume "a1!=c1")
-(cases (pt "a1<c1"))
-(assume "a1<c1")
-(ng)
-(msplit)
-(auto)
-(split)
-(auto)
-(assume "a1!<c1")
-(ng)
-(msplit)
-(auto)
-(split)
-(auto)
-(use "RatLtCompat")
-(auto)
-(use "RatEqvCompat")
-(auto)
-(assume "h0" "h1" "a0" "b0" "a1" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH")
 (simp "PwlinSplice1CompRule")
 (simp "PwlinSplice1CompRule")
 (simp (pf "(PwlinSuppUB h0<c0) = (PwlinSuppUB h1<c1)"))
 (cases (pt "PwlinSuppUB h1<c1"))
 (assume "h1UB<c1")
 (use "PwlinAppendStructCompat")
+(use "h0Eqh1")
+(use "VertJoinStructCompat")
 (auto)
+(assume "h1UB!<c1")
+(ng)
+(msplit)
+(auto)
+(use "RatLtCompat")
+(use "PwlinSuppUBStructCompat")
+(auto)
+(assume "IH0")
+(assert "all g0,g1( PwlinEqStruct g0 g1 ->
+    all f0,f1( PwlinEqStruct f0 f1 ->
+        PwlinEqStruct(PwlinSplice f0 g0) (PwlinSplice f1 g1)))")
+(use "PwlinEqStructChar")
+(use "IH0")
+(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqh1" "a0==a1" "b0==b1" "IH" "f0" "f1" "f0Eqf1")
+(auto)
+(save "PwlinSpliceStructCompat")
+
+;; PwlinSpliceSuppUB
+(set-goal "all f,g(
+    PwlinSuppUB(PwlinSplice f g) == ((PwlinSuppUB f) max (PwlinSuppUB g)))")
+(assert "all c,d,f( PwlinSuppUB(PwlinSplice f (Start c d)) == ((PwlinSuppUB f) max c))")
 
 (Next: Define PwlinSplice)
 
