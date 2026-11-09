@@ -1,0 +1,3 @@
+[submodule "Code/minlog"]
+	path = Code/minlog
+	url = http://www.math.lmu.de/~minlogit/git/minlog.git
