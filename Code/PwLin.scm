@@ -803,7 +803,9 @@
 (add-computation-rules
     "PwlinValid f"
         "(PwlinOrdered f) andb (PwlinSuppLBVal f == 0) andb (PwlinSuppUBVal f == 0)")
-    
+
+;; TODO: use TotalVar
+
 ;; PwlinValidTotal
 (set-totality-goal "PwlinValid")
 (fold-alltotal)
@@ -1065,6 +1067,31 @@
 (use "Truth")
 (use "b0==b1")
 (save "SegmEvalConst")
+
+;; SegmEvalRepeatToZeroSegmSlope
+(set-goal "all a0,b0,a1,b1,c( (a0==c -> F) -> cSegmEval a0 b0 a1 b1 c == b0 ->
+    SegmSlope a0 b0 a1 b1 == 0)")
+(assume "a0" "b0" "a1" "b1" "c" "a0!=c")
+(simp "SegmEvalExFree")
+(assume "Sc==b0")
+(ng)
+(use "RatEqvTimesCancelL" (pt "c+ ~a0"))
+(use "RatNotEqvToZeroLtAbs")
+(use "a0!=c")
+(simprat "RatTimesZeroR")
+(use "RatEqvPlusCancelL" (pt "b0"))
+(use "Sc==b0")
+(save "SegmEvalRepeatToZeroSegmSlope")
+
+;; SegmEvalRepeatToConst
+(set-goal "all a0,b0,a1,b1,c0,c1( (a0==c0 -> F) -> cSegmEval a0 b0 a1 b1 c0 == b0 ->
+    cSegmEval a0 b0 a1 b1 c1 == b0 )")
+(assume "a0" "b0" "a1" "b1" "c0" "c1" "a0!=c0" "Sc0==b0")
+(use "ZeroSegmSlopeSegmEval")
+(use "SegmEvalRepeatToZeroSegmSlope" (pt "c0"))
+(use "a0!=c0")
+(use "Sc0==b0")
+(save "SegmEvalRepeatToConst")
 
 ;; SegmEvalMoveRight
 (set-goal "all a0,b0,a1,b1,c,d( (a0 == d -> F) ->
@@ -2369,7 +2396,7 @@
     "LipschitzModulus (0#p) M q" "M q"
     "LipschitzModulus ((IntN p0)#p1) M q" "M q"
     "LipschitzModulus (p0#p1) M q" "M (NatToPos(q + Succ(PosLog p0)))")
-    
+
 ;; LipschitzModulusTotal
 (set-totality-goal "LipschitzModulus")
 (fold-alltotal)
@@ -3100,131 +3127,7 @@
 (use "c<a")
 (save "PwlinRefinesRightVertex")
 
-; We can now define equivalence as mutual refinement. However, for later
-; proofs by induction, we want a weaker notion of equivalence, which only
-; considers the behavior up to a cut-off point. For this, we first define
-; PwlinCut, which removes all vertices beyond a certain point, and define
-; lower equivalence as equivalence of cuts.
-
-(add-program-constant "PwlinCut" (py "pwlin => rat => pwlin"))
-(add-computation-rules
-    "PwlinCut (Start a b) c"
-        "Start (a min c) b"
-    "PwlinCut (Ext f a b) c"
-        "[if (a <= c) (Ext f a b) (PwlinCut f c)]")
-                
-;; PwlinCutTotal
-(set-totality-goal "PwlinCut")
-(fold-alltotal)
-(assume "f")
-(fold-alltotal)
-(assume "c")
-(ind (pt "f"))
-(assume "a" "b")
-(use "PwlinTotalVar")
-(assume "g" "IH" "a" "b")
-(use "BooleIfTotal")
-(use "BooleTotalVar")
-(use "PwlinTotalVar")
-(use "IH")
-(save "PwlinCutTotal")
-
-;; PwlinCutStructCompat
-(set-goal "all f,g( PwlinEqStruct f g ->
-    all c0,c1( c0==c1 -> PwlinEqStruct (PwlinCut f c0) (PwlinCut g c1)))")
-(use "PwlinEqStructChar")
-(assume "a0" "b0" "a1" "b1" "a0==a1" "b0==b1" "c0" "c1" "c0==c1")
-(ng)
-(split)
-(use "RatMinCompat")
-(auto)
-(assume "h0" "h1" "a0" "a1" "b0" "b1" "h0Eqsh1" "a0==a1" "b0==b1" "IH" "c0" "c1" "c0==c1")
-(ng)
-(simp (pf "(a0<=c0) = (a1<=c1)"))
-(cases (pt "a1<=c1"))
-(assume "a1<=c1")
-(ng)
-(msplit)
-(auto)
-(use "RatLeCompat")
-(auto)
-(save "PwlinCutStructCompat")
-
-;; PwlinCutSuppUB
-(set-goal "all f,c( PwlinSuppUB (PwlinCut f c) <= c)")
-(ind)
-(assume "a" "b" "c")
-(ng)
-(use "RatMinLB2")
-(assume "f" "IH" "a" "b" "c")
-(ng)
-(cases (pt "a<=c"))
-(assume "a<=c")
-(use "a<=c")
-(assume "a!<=c")
-(use "IH")
-(save "PwlinCutSuppUB")
-
-;; PwlinCutSuppLB
-(set-goal "all f,c( PwlinOrdered f -> PwlinSuppLB (PwlinCut f c) <= c)")
-(ind)
-(assume "a" "b" "c" "fOrd")
-(use "RatMinLB2")
-(assume "f" "IH" "a" "b" "c" "ExtOrd")
-(ng)
-(cases (pt "a<=c"))
-(assume "a<=c")
-(ng)
-(use "RatLeTrans" (pt "PwlinSuppUB f"))
-(use "PwlinOrderedSuppLBLeSuppUB")
-(use "AndbElim0" (pt "PwlinSuppUB f<a"))
-(use "ExtOrd")
-(use "RatLtToLe")
-(use "RatLtLeTrans" (pt "a"))
-(use "AndbElim1" (pt "PwlinOrdered f"))
-(use "ExtOrd")
-(use "a<=c")
-(assume "a!<=c")
-(use "IH")
-(use "AndbElim0" (pt "PwlinSuppUB f<a"))
-(use "ExtOrd")
-(save "PwlinCutSuppLB")
-
-;; PwlinCutEvalRatLtLeftVertex
-(set-goal "all f,c,d( PwlinOrdered f -> d<PwlinLeftVertex f c ->
-    PwlinEvalRat (PwlinCut f c) d == PwlinEvalRat f d)")
-(ind)
-(assume "a" "b" "c" "d" "fOrd" "d<lV")
-(use "Truth")
-(assume "f" "IH" "a" "b" "c" "d" "ExtOrd")
-(ng)
-(cases (pt "a<=c"))
-(assume "a<=c" "d<a")
-(use "Truth")
-(assume "a!<=c" "d<lV")
-(ng)
-(simp (pf "a<=d -> F"))
-(simp (pf "PwlinSuppUB f<d -> F"))
-(use "IH")
-(use "AndbElim0" (pt "PwlinSuppUB f<a"))
-(use "ExtOrd")
-(use "d<lV")
-(use "RatLtToNotLt")
-(use "RatLtLeTrans" (pt "PwlinLeftVertex f c"))
-(use "d<lV")
-(use "PwlinLeftVertexUB")
-(use "AndbElim0" (pt "PwlinSuppUB f<a"))
-(use "ExtOrd")
-(use "RatLtToNotLe")
-(use "RatLtTrans" (pt "PwlinLeftVertex f c"))
-(use "d<lV")
-(use "RatLeLtTrans" (pt "PwlinSuppUB f"))
-(use "PwlinLeftVertexUB")
-(use "AndbElim0" (pt "PwlinSuppUB f<a"))
-(use "ExtOrd")
-(use "AndbElim1" (pt "PwlinOrdered f"))
-(use "ExtOrd")
-(save "PwlinCutEvalRatLtLeftVertex")
+; We can now define equivalence as mutual refinement. 
 
 (add-program-constant "PwlinEqv" (py "pwlin => pwlin => boole"))
 (add-computation-rules
@@ -3306,6 +3209,90 @@
 (use "RatEqvSym")
 (use "PWEq")
 (save "PwlinEqvRatChar0")
+
+;; PwlinEqvEvalRatLeftVertex
+(set-goal "all f,g,c( PwlinOrdered f -> PwlinOrdered g ->
+    PwlinEqv f g -> PwlinEvalRat g (PwlinLeftVertex f c) ==
+                    PwlinEvalRat f (PwlinLeftVertex f c))")
+(assert "all f,g,c( PwlinOrdered f -> PwlinOrdered g -> PwlinRefines g f ->
+        (PwlinSuppUB f<c -> PwlinEvalRat f (PwlinSuppLB g) == PwlinSuppLBVal g) ->
+            c<PwlinSuppLB g -> PwlinEvalRat f c == PwlinSuppLBVal g)")
+(ind)
+(assume "a" "b" "g" "c" "fOrd" "gOrd" "gRf" "fgLB=gLBV" "c<fLB")
+
+
+(use "fgLB=gLBV")
+(assume "f" "IH" "a" "b" "g" "c" "ExtOrd" "gOrd" "gREf" "EfgLB=gLBV" "c<gLB")
+(ng)
+(cases (pt "a<=c"))
+(assume "a<=c")
+(simphyp-with-to "EfgLB=gLBV" (pf "a<=PwlinSuppLB g") "b==gLBV")
+(ng)
+(use "b==gLBV")
+(use "RatLtToLe")
+(use "RatLeLtTrans" (pt "c"))
+(use "a<=c")
+(use "c<gLB")
+(assume "a!<=c")
+(inst-with-to "RatNotLeToLt" (pt "a") (pt "c") "a!<=c" "c<a")
+(cases (pt "PwlinSuppUB f<c"))
+(assume "fUB<c")
+(simphyp-with-to "EfgLB=gLBV" (pf "PwlinSuppUB f<PwlinSuppLB g") "G0")
+(drop "EfgLB=gLBV")
+(ng)
+(assert "PwlinSuppUBVal f == PwlinSuppLBVal g")
+(simprat "PwlinRefinesSuppUBVal" (pt "g"))
+(use "PwlinOrderedEvalRatSuppLBGe")
+(use "gOrd")
+(use "RatLtToLe")
+(use "RatLtTrans" (pt "c"))
+(use "fUB<c")
+(use "c<gLB")
+(use "AndbElim0" (pt "PwlinEvalRat g a==b"))
+(use "gREf")
+(assume "fUBV=gLBV")
+(cases (pt "a<=PwlinSuppLB g"))
+(assume "a<=gLB")
+(simphyp-with-to "G0" "a<=gLB" "b==gLBV")
+(ng)
+(simprat "SegmEvalConst")
+(use "b==gLBV")
+(use "RatEqvTrans" (pt "PwlinSuppLBVal g"))
+(use "fUBV=gLBV")
+(use "RatEqvSym")
+(use "b==gLBV")
+(assume "a!<=gLB")
+(simphyp-with-to "G0" "a!<=gLB" "G1")
+(ng)
+(simprat "SegmEvalRepeatToConst" (pt "PwlinSuppLB g"))
+(use "fUBV=gLBV")
+(use "RatEqvTrans" (pt "PwlinSuppLBVal g"))
+(use "G1")
+(use "RatEqvSym")
+(use "fUBV=gLBV")
+(use "RatLtToNotEqv")
+(use "RatLtTrans" (pt "c"))
+(use "fUB<c")
+(use "c<gLB")
+(use "RatLtTrans" (pt "c"))
+(use "fUB<c")
+(use "c<gLB")
+(assume "fUB!<c")
+(use "IH")
+(use "AndbElim0" (pt "PwlinSuppUB f<a"))
+(use "ExtOrd")
+(use "gOrd")
+(use "AndbElim0" (pt "PwlinEvalRat g a == b"))
+(use "gREf")
+
+                    
+(assume "f" "g" "c" "fOrd" "gOrd" "fEqvg")
+(cases (pt "c<PwlinSuppLB f"))
+(assume "c<fUB")
+(simp (pf "PwlinLeftVertex f c = c"))
+(use "RatEqvSym")
+(simprat "PwlinOrderedEvalRatSuppLBGe")
+
 
 ;; PwlinEqvLeftVertexEvalRat
 (set-goal "all f,g,c( PwlinOrdered f -> PwlinOrdered g ->
